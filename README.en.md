@@ -58,7 +58,7 @@ A second layer of protection: an environment set up as in "Using it from Claude 
 
 ## Features
 
-- **Claude as your operator**: find chats, read recent messages, watch for new messages (by default reporting only direct messages and messages that @mention you), and draft replies that are sent only after you confirm. Reading never sends read receipts.
+- **Claude as your operator**: find chats, read recent messages, watch for new messages (by default reporting only direct messages and messages that @mention you or @All), and draft replies that are sent only after you confirm. Reading never sends read receipts.
 - **Web client**: QR login, chat and friend lists, live and historical messages, sending text/images/videos/stickers, inline display of received images/GIFs/videos/voice messages, read and unread status, @mentions, replies, reactions, unsending, message search, desktop notifications, a mobile layout, and PWA installation.
 - **Bot API** (`/api/ws`, off by default) and a **terminal CLI**.
 

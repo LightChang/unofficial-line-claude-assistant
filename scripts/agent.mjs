@@ -228,7 +228,6 @@ try {
     if (replyIndex >= 0 && (!replyTo || replyTo.startsWith("--"))) fail("--reply 後面要接 messageId。");
     const rest = replyIndex >= 0 ? [...args.slice(0, replyIndex), ...args.slice(replyIndex + 2)] : args;
     const [chatId, flag, draft, ...extra] = rest;
-    requireChat(state, chatId);
     // The text comes only from a file, never from the command line, so no shell ever parses the draft.
     if (flag !== "--file" || !draft || extra.length) fail("用法：send <chatId> --file <草稿檔> [--reply <messageId>]");
     let text;
@@ -244,6 +243,7 @@ try {
     // Read once, then gone: a later send can never pick up this draft by mistake.
     try { unlinkSync(real); } catch {}
     if (!text.trim()) fail("草稿檔是空的。");
+    requireChat(state, chatId);
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
     connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
