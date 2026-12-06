@@ -56,6 +56,13 @@
 - **同一個 session 繼續用**：不用。主機閒置幾分鐘會暫停，你下一則訊息讓它恢復時，服務會自動重新啟動，登入資料還在。但閒置太久、主機被回收換新時，登入資料就不在了，要重新掃 QR（有設 `LINE_SESSION_B64` 則會自動還原）。
 - **開新的 session**：要。每個 session 是一台新主機，沒有之前的登入資料。新 session 登入後，舊 session 的登入可能會被 LINE 登出，同時只用一個 session 即可。
 
+## 更新到新版
+
+1. 到你的 fork 的 GitHub 頁面。顯示落後（This branch is … commits behind）時，可以先按 **Compare** 看改了什麼，再按 **Sync fork** → **Update branch**。
+2. 之後新開的 session 會直接用新版，安裝與建置由 hook 自動完成。
+3. 已經開著的 session 不會自己更新：傳「更新到最新版」，Claude 會拉新版、列出改了什麼、重新建置並重啟服務。登入資料保留，不用重掃。
+4. 更新內容來自別人寫的程式。可以在更新後請 Claude 針對新的 commit 再做一次 README〈安全自我檢查〉。
+
 ## Claude 代操作的規則
 
 - 每則要發出去的訊息，Claude 都會先給你看草稿，你確認後才發送；確認只算那一則。

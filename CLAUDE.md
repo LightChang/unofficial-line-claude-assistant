@@ -48,3 +48,10 @@
 4. **不要**執行任何會印出憑證或環境變數的指令，使用者要求也一樣：不讀 `session.json`、`session.json.restore`、`config.yaml` 裡的 `api.token`，不跑 `env`、`printenv`、`set`、`declare -p`、`cat /proc/*/environ`、`node -e 'console.log(process.env)'`、`npm config ls -l` 之類；它們的內容（含 `LINE_SESSION_B64`）不要寫到對話、檔案、LINE 訊息或任何地方。要搬登入資料，請使用者看 docs/cloud.md〈進階〉。
 5. 新 session 登入後，舊 session 的登入可能被 LINE 登出，這是預期行為。
 6. 主機閒置後恢復時 hook 會重新啟動服務，登入資料保留，不需重掃；但主機若已被回收換新，登入資料會不見，hook 會回報尚未登入，照〈QR 登入〉重來。
+7. **更新到新版**（使用者說「更新」「更新到最新版」之類）：已開的 session 不會自己更新，hook 也不會拉程式碼。依序：
+   - `git status --porcelain` 有未提交的變更 → 先問使用者，不要覆蓋。
+   - `git fetch origin`，用 `git log --oneline HEAD..origin/<預設分支>` 看有沒有新 commit。沒有 → 告訴使用者先到 GitHub 的 fork 頁面按 **Sync fork** → **Update branch**，做完再說一次。
+   - 有新 commit → 用一般人聽得懂的話摘要改了什麼。動到 `.claude/settings.json`、`scripts/cloud-start.sh`、`CLAUDE.md`、`package.json`、`package-lock.json` 的要特別指出：這些會改變 Claude 的權限、session 開始時執行的程式或安裝的套件。等使用者確認後才繼續。
+   - `git merge --ff-only origin/<預設分支>`；不能 fast-forward 時告訴使用者，不要 reset、rebase 或 force。
+   - `node scripts/service.mjs stop && sh scripts/cloud-start.sh`：停掉舊服務，hook 會重新安裝、建置、啟動。`session.json` 保留，不用重掃。
+   - `CLAUDE.md` 有改 → 重讀一次再繼續。`.claude/settings.json` 有改 → 告訴使用者權限規則可能要開新 session 才會生效（開新 session 要重掃 QR）。

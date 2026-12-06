@@ -19,6 +19,8 @@
 
 同一個 session 之後不用再掃；每開新 session 要重掃一次。
 
+**更新**：在 GitHub 你的 fork 頁面按 **Sync fork**；已經開著的 session 傳「更新到最新版」。見 [docs/cloud.md〈更新到新版〉](docs/cloud.md#更新到新版)。
+
 **有 Claude in Chrome 擴充功能？** 把下面這段貼給它，第 1～3 步可以自動完成：
 
 ```text

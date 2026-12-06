@@ -19,6 +19,8 @@ Claude に LINE のメッセージ管理を任せられます。Claude Code の�
 
 同じ session 内では再度読み取る必要はありません。新しい session ごとに 1 回読み取りが必要です。
 
+**更新**：GitHub の fork のページで **Sync fork** を押します。すでに開いている session では「最新版に更新して」と送ります。詳しくは [docs/cloud.md（更新）](docs/cloud.md#更新到新版)。
+
 **Claude in Chrome 拡張機能をお使いですか？** 次の文を貼り付けると、手順 1～3 を自動で行えます：
 
 ```text

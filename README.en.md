@@ -19,6 +19,8 @@ No computer of your own needed: in a cloud session on [claude.ai/code](https://c
 
 You do not need to scan again within the same session; each new session requires one scan.
 
+**Updating**: click **Sync fork** on your fork's GitHub page; in a session that is already open, send "Update to the latest version". See [docs/cloud.md (Updating)](docs/cloud.md#更新到新版).
+
 **Have the Claude in Chrome extension?** Paste this into it to do steps 1–3 automatically:
 
 ```text
