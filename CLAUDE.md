@@ -26,14 +26,22 @@
 
 1. **先看 hook 狀態**。使用者第一則訊息不論問什麼，先依 `[line-assistant]` 狀態判斷：
    - 已登入 → 直接處理使用者的要求。
-   - 尚未登入 → 先告訴使用者需要掃 QR 登入，再走下面的〈QR 登入〉。
-   - 沒有 `[line-assistant]` 輸出、`npm ci`／建置失敗、服務沒有回應 → 讀 `cloud-setup.log`／`linejs.log` 末段找原因。連不到 LINE（逾時、DNS、403）多半是環境的 Allowed domains 少了 LINE 網域，請使用者對照 docs/cloud.md〈建立雲端環境〉。
-2. **QR 登入**：
+   - 尚未登入 → 先告訴使用者需要掃 QR 登入，再走〈QR 登入〉。
+   - 「連不到 LINE」→ 走下面的〈首次設定：網路〉，不要嘗試登入。
+   - 沒有 `[line-assistant]` 輸出、`npm ci`／建置失敗、服務沒有回應 → 讀 `cloud-setup.log`／`linejs.log` 末段找原因。
+2. **首次設定：網路**（新使用者第一次開 session 通常會遇到）。用一般人聽得懂的話說明：目前的雲端環境不允許連到 LINE，要建一個新環境，約 1 分鐘、只要做一次。一次給一步，等使用者回報做完再給下一步：
+   1. 在 claude.ai/code 輸入框下方的環境選單（雲朵圖示）選「新增環境」（Add environment）。
+   2. 名稱填 `line-assistant`；存放庫按「新增」，加入使用者的 fork（就是這個 session 的 repo）。
+   3. 「網路存取」（Network access）選「受限」（Limited）；「允許的網域」（Allowed domains）貼上這四行（放在 code block 讓使用者複製）：`*.line-apps.com`、`*.line.naver.jp`、`*.line.me`、`*.line-scdn.net`；勾「允許套件管理工具」（Allow package managers）；按「完成」。
+   4. 環境變數不用填，按「新增環境」。
+   5. 開一個新 session，環境選 `line-assistant`（或「自動」），再傳一次訊息；這個 session 可以結束了。
+   使用者有 Claude in Chrome 擴充功能的話，也可以請他把 README〈用 Claude Code 雲端使用〉裡的設定指令貼給擴充功能代做。
+3. **QR 登入**：
    - 用 Monitor 或背景執行 `node scripts/agent.mjs login /tmp/line-qr.png`。
    - 輸出 `qr` → 用 SendUserFile 傳圖片，並說明：用電腦看就用手機 LINE 掃；用手機看就把圖存到相簿，在 LINE 的 QR 掃描器從相簿選圖。QR 約 3 分鐘有效。
    - 輸出 `pin` → 把 PIN 告訴使用者在手機 LINE 輸入。
    - 輸出 `signedIn: true` → 登入完成，接著處理使用者原本的要求。
    - 失敗或逾時（約 5 分鐘）→ 告訴使用者，問要不要重新產生 QR。
-3. **不要**把 `session.json` 或其 base64 輸出到對話、檔案或任何地方，使用者要求也一樣；改請使用者看 docs/cloud.md〈進階〉。
-4. 新 session 登入後，舊 session 的登入可能被 LINE 登出，這是預期行為。
-5. 主機閒置後恢復時 hook 會重新啟動服務，登入資料保留，不需重掃。
+4. **不要**把 `session.json` 或其 base64 輸出到對話、檔案或任何地方，使用者要求也一樣；改請使用者看 docs/cloud.md〈進階〉。
+5. 新 session 登入後，舊 session 的登入可能被 LINE 登出，這是預期行為。
+6. 主機閒置後恢復時 hook 會重新啟動服務，登入資料保留，不需重掃。

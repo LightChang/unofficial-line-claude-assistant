@@ -4,7 +4,13 @@
 
 > 本作品使用非官方 LINE API，可能造成帳號限制或封鎖。`session.json`（登入資料）等同你整個 LINE 帳號的憑證，不要分享給任何人。
 
-## 一次性設定
+## 第一次設定
+
+最省事的做法：fork 之後直接開 session，Claude 會帶你做完。三種方式擇一：
+
+- **讓 Claude 帶**：fork 後到 claude.ai/code 開新 session、存放庫選你的 fork，傳「幫我設定 LINE」。預設環境允許 npm，安裝會成功；但連不到 LINE，Claude 會偵測到並一步步帶你建立下面的環境。
+- **Claude in Chrome 自動設定**：把 [README](../README.md#用-claude-code-雲端使用) 裡的設定指令貼給擴充功能。
+- **自己設定**：照下面三步。
 
 ### 1. Fork 這個 repo
 
@@ -12,13 +18,15 @@
 
 ### 2. 讓 Claude 讀得到你的 fork
 
-在 GitHub 安裝 [Claude GitHub App](https://github.com/apps/claude)，授權給你的 fork（或在本機 Claude Code 執行 `/web-setup`）。
+在 claude.ai/code 選存放庫時找不到你的 fork，就依畫面提示安裝 [Claude GitHub App](https://github.com/apps/claude) 並授權給它。
 
 ### 3. 建立雲端環境
 
-在 [claude.ai/code](https://claude.ai/code) 新增一個環境（名稱自訂，例如 `line-assistant`）：
+在 claude.ai/code 輸入框下方的環境選單（雲朵圖示）選 **新增環境**（Add environment）：
 
-**Network access** 選 **Limited**，勾 **Allow package managers**，**Allowed domains** 加上 LINE 用到的網域：
+- **名稱**：自訂，例如 `line-assistant`
+- **存放庫**：按「新增」，加入你的 fork（之後選「自動」環境時，會依存放庫自動選到這個環境）
+- **網路存取**（Network access）：選 **受限**（Limited），**允許的網域**（Allowed domains）填下面四行，勾 **允許套件管理工具**（Allow package managers），按「完成」
 
 ```
 *.line-apps.com
@@ -27,13 +35,13 @@
 *.line-scdn.net
 ```
 
-少了這一步，服務會啟動但連不到 LINE，無法登入。
+- **環境變數**不用填（進階用法見〈不想每次掃 QR〉），按 **新增環境**。
 
-**Environment variables** 不用填（進階用法見〈不想每次掃 QR〉）。
+少了網路這一步，服務會啟動但連不到 LINE，無法登入。
 
 ## 每次使用
 
-1. 在 claude.ai/code 開新 session，選上面的環境與你的 fork。
+1. 在 claude.ai/code 開新 session，選上面的環境（或「自動」）與你的 fork。
 2. 傳任一則訊息，例如「幫我看 LINE 有什麼新訊息」。
 3. session 開始時會自動安裝、建置、啟動服務（第一次約需幾分鐘）。
 4. 尚未登入時，Claude 會傳一張 QR code 圖片給你：

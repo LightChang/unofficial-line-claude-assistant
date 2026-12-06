@@ -12,12 +12,29 @@ Let Claude manage your LINE messages: in a Claude Code cloud session it finds ch
 
 No computer of your own needed: in a cloud session on [claude.ai/code](https://claude.ai/code), Claude finds chats, reads messages, and drafts replies for you (every message is sent only after you confirm it).
 
-1. **Fork** this repo to your GitHub account and install the [Claude GitHub App](https://github.com/apps/claude) on your fork.
-2. Create a cloud environment on claude.ai/code: set **Network access** to **Limited**, check **Allow package managers**, and add `*.line-apps.com`, `*.line.naver.jp`, `*.line.me`, `*.line-scdn.net` to **Allowed domains**.
-3. Start a new session with that environment and your fork, and send any message (for example, "Show me my new LINE messages"). Installation, build, and startup happen automatically.
+1. **Fork** this repo to your GitHub account.
+2. On [claude.ai/code](https://claude.ai/code), start a new session with your fork as the repository (if it is not listed, follow the prompt to grant the Claude GitHub App access to it), and send a message such as "Set up LINE for me".
+3. Installation is automatic. The first time, the cloud environment does not yet allow LINE, so Claude walks you through creating one (about a minute); pick that environment for later sessions.
 4. When Claude sends you a QR code, scan it with LINE on your phone (if you are viewing on your phone, save the image to your photos and pick it from the album in LINE's QR code reader); if a PIN appears, enter it on your phone.
 
-You do not need to scan again within the same session; each new session requires one scan. Details, caveats, and advanced settings: [docs/cloud.md](docs/cloud.md) (Traditional Chinese).
+You do not need to scan again within the same session; each new session requires one scan.
+
+**Have the Claude in Chrome extension?** Paste this into it to do steps 1–3 automatically:
+
+```text
+Please set up Unofficial LINE Claude Assistant for me, and tell me before each confirming click:
+1. Open https://github.com/LightChang/unofficial-line-claude-assistant, click Fork, and create it under my GitHub account without renaming it.
+2. Open https://claude.ai/code and choose "Add environment" from the environment menu below the input box.
+3. Name it line-assistant; under Repositories click Add and add my new fork unofficial-line-claude-assistant (if it is missing, follow the prompt to grant the Claude GitHub App access).
+4. Under Network access choose Limited, put these four lines in Allowed domains, check "Allow package managers", and click Done:
+*.line-apps.com
+*.line.naver.jp
+*.line.me
+*.line-scdn.net
+5. Leave environment variables empty and click "Add environment".
+```
+
+Details, caveats, and advanced settings: [docs/cloud.md](docs/cloud.md) (Traditional Chinese).
 
 ## Features
 

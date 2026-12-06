@@ -12,12 +12,29 @@
 
 不用自己的電腦，在 [claude.ai/code](https://claude.ai/code) 的雲端 session 讓 Claude 幫你查聊天室、讀訊息、擬回覆（每則都要你確認才發送）。
 
-1. **Fork** 這個 repo 到你的 GitHub 帳號，並把 [Claude GitHub App](https://github.com/apps/claude) 安裝到你的 fork。
-2. 在 claude.ai/code 建立雲端環境：**Network access** 選 **Limited**、勾 **Allow package managers**，**Allowed domains** 加上 `*.line-apps.com`、`*.line.naver.jp`、`*.line.me`、`*.line-scdn.net`。
-3. 開新 session，選這個環境與你的 fork，傳一則訊息（例如「幫我看 LINE 有什麼新訊息」）。安裝、建置、啟動都會自動完成。
+1. **Fork** 這個 repo 到你的 GitHub 帳號。
+2. 到 [claude.ai/code](https://claude.ai/code) 開新 session，存放庫選你的 fork（清單裡找不到的話，依畫面提示把 Claude GitHub App 授權給它），傳一則訊息，例如「幫我設定 LINE」。
+3. 安裝會自動完成。第一次因為雲端環境還沒允許連到 LINE，Claude 會一步步帶你建立環境（約 1 分鐘），之後開新 session 選那個環境。
 4. Claude 傳來 QR code 時，用手機 LINE 掃描（在手機上看的話，把圖存到相簿，在 LINE 的 QR 掃描器從相簿選圖）；有 PIN 就在手機輸入。
 
-同一個 session 之後不用再掃；每開新 session 要重掃一次。詳細說明、注意事項與進階設定見 [docs/cloud.md](docs/cloud.md)。
+同一個 session 之後不用再掃；每開新 session 要重掃一次。
+
+**有 Claude in Chrome 擴充功能？** 把下面這段貼給它，第 1～3 步可以自動完成：
+
+```text
+請幫我設定 Unofficial LINE Claude Assistant，每一步按下確認前先告訴我：
+1. 打開 https://github.com/LightChang/unofficial-line-claude-assistant ，按 Fork，建立到我的 GitHub 帳號，名稱不改。
+2. 打開 https://claude.ai/code ，在輸入框下方的環境選單選「新增環境」（Add environment）。
+3. 名稱填 line-assistant；存放庫按「新增」加入我剛 fork 的 unofficial-line-claude-assistant（找不到時依畫面提示授權 Claude GitHub App）。
+4. 網路存取選「受限」（Limited），允許的網域填這四行，勾「允許套件管理工具」，按「完成」：
+*.line-apps.com
+*.line.naver.jp
+*.line.me
+*.line-scdn.net
+5. 環境變數不要填，按「新增環境」。
+```
+
+詳細說明、注意事項與進階設定見 [docs/cloud.md](docs/cloud.md)。
 
 ## 功能
 

@@ -12,12 +12,29 @@ Claude に LINE のメッセージ管理を任せられます。Claude Code の�
 
 自分のコンピューターは不要です。[claude.ai/code](https://claude.ai/code) のクラウド session で、Claude がチャットの検索、メッセージの読み取り、返信の下書きを行います（送信はすべて、あなたが確認してからです）。
 
-1. このリポジトリを自分の GitHub アカウントに **Fork** し、[Claude GitHub App](https://github.com/apps/claude) を fork にインストールします。
-2. claude.ai/code でクラウド環境を作成します：**Network access** を **Limited** にし、**Allow package managers** をオンにして、**Allowed domains** に `*.line-apps.com`、`*.line.naver.jp`、`*.line.me`、`*.line-scdn.net` を追加します。
-3. その環境と fork を選んで新しい session を開き、メッセージを送ります（例：「LINE の新着メッセージを見せて」）。インストール、ビルド、起動は自動で行われます。
+1. このリポジトリを自分の GitHub アカウントに **Fork** します。
+2. [claude.ai/code](https://claude.ai/code) で新しい session を開き、リポジトリに fork を選んで（一覧にない場合は画面の案内に従い Claude GitHub App にアクセスを許可）、「LINE を設定して」などのメッセージを送ります。
+3. インストールは自動です。初回はクラウド環境がまだ LINE への接続を許可していないため、Claude が環境の作成を一歩ずつ案内します（約 1 分）。以後の session ではその環境を選びます。
 4. Claude から QR コードが届いたら、スマートフォンの LINE で読み取ります（スマートフォンで見ている場合は、画像を写真に保存し、LINE の QR コードリーダーでアルバムから選びます）。PIN が表示されたらスマートフォンで入力します。
 
-同じ session 内では再度読み取る必要はありません。新しい session ごとに 1 回読み取りが必要です。詳細、注意事項、上級者向け設定は [docs/cloud.md](docs/cloud.md)（繁體中文）を参照してください。
+同じ session 内では再度読み取る必要はありません。新しい session ごとに 1 回読み取りが必要です。
+
+**Claude in Chrome 拡張機能をお使いですか？** 次の文を貼り付けると、手順 1～3 を自動で行えます：
+
+```text
+Unofficial LINE Claude Assistant の設定を手伝ってください。確定のクリックの前には毎回知らせてください：
+1. https://github.com/LightChang/unofficial-line-claude-assistant を開いて Fork を押し、名前を変えずに私の GitHub アカウントに作成する。
+2. https://claude.ai/code を開き、入力欄の下の環境メニューから「Add environment」を選ぶ。
+3. 名前は line-assistant。Repositories の「Add」で、fork した unofficial-line-claude-assistant を追加する（見つからない場合は画面の案内に従い Claude GitHub App を許可）。
+4. Network access で「Limited」を選び、Allowed domains に次の 4 行を入れ、「Allow package managers」をオンにして「Done」を押す：
+*.line-apps.com
+*.line.naver.jp
+*.line.me
+*.line-scdn.net
+5. Environment variables は空のまま「Add environment」を押す。
+```
+
+詳細、注意事項、上級者向け設定は [docs/cloud.md](docs/cloud.md)（繁體中文）を参照してください。
 
 ## 機能
 

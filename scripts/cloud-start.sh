@@ -83,6 +83,14 @@ else
   say "服務已啟動：http://127.0.0.1:3789（日誌：${LOG}）"
 fi
 
+# Can this environment reach LINE at all? Any HTTP answer from LINE counts; a blocked domain makes the
+# egress proxy refuse the CONNECT, so curl fails. A new environment allows package managers but not LINE.
+if ! curl -s -o /dev/null --max-time 10 https://legy.line-apps.com/; then
+  say "連不到 LINE（legy.line-apps.com）：這個雲端環境的網路設定沒有允許 LINE 網域，無法登入。"
+  say "請依 CLAUDE.md〈首次設定：網路〉一步步帶使用者把 LINE 網域加進環境的 Allowed domains，再開新 session。"
+  exit 0
+fi
+
 state=$(node scripts/agent.mjs status 2>&1)
 say "LINE 狀態：${state}"
 case "$state" in
