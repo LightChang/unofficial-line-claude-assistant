@@ -27,6 +27,7 @@
 | `src/cli.ts`（`token`／`token --revoke`） | 機器人 Token 的唯一產生／撤銷入口（網頁不提供 API 視窗，前端不得再加入 Token 管理 UI） |
 | `scripts/agent.mjs` | 給 Claude 用的命令列介面（`status｜chats｜history｜send｜watch｜login`，一行一筆 JSON）；經正在執行的服務的 WS 操作，不直接讀寫 session |
 | `.claude/settings.json` / `scripts/cloud-start.sh` | `permissions.deny` 擋 Claude 讀登入資料與印環境變數（第二道防線，主規則在 CLAUDE.md）；Claude Code 雲端 session 的 SessionStart hook：只在 `CLAUDE_CODE_REMOTE=true` 時安裝、建置、還原登入（`LINE_SESSION_B64`）、啟動服務並探測能否連到 LINE；本機什麼都不做 |
+| `scripts/update.mjs` | 更新到 fork 上的新版：`check` 列出新 commit 與會改變 Claude 規則／權限／執行程式的檔案；`apply <commit>` 只快轉到使用者確認過的 commit，雲端接著重跑 hook |
 | `src/net/proxy.ts` | 偵測到 `HTTPS_PROXY`／`HTTP_PROXY` 時讓 LINE 連線與服務自己的請求經代理（雲端出口代理） |
 | `docs/` | 雲端使用說明（`cloud.md`）與三語技術參考（`reference*.md`） |
 | `SECURITY.md` / `.github/SECURITY.md` | 安全政策（英文）／GitHub 偵測用指標檔 |

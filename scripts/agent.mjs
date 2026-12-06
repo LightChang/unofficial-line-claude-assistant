@@ -44,7 +44,7 @@ function fetchCookie(connectHost, hostHeader, port) {
       else reject(new Error(`服務拒絕了連線（${hostHeader}）：設定的位址或連接埠可能不是這個服務。`));
     });
     req.on("timeout", () => req.destroy(new Error("timeout")));
-    req.on("error", () => reject(new Error(`連不上服務（http://${hostHeader}）。請先執行 ${process.env.CLAUDE_CODE_REMOTE === "true" ? "sh scripts/cloud-start.sh" : "./linejs.sh start"}。`)));
+    req.on("error", () => reject(new Error(`連不上服務（http://${hostHeader}）。請先執行 ${process.env.CLAUDE_CODE_REMOTE === "true" ? "sh scripts/cloud-start.sh" : "./linejs.sh start（它在前景常駐：請使用者在另一個終端機執行，不要在這裡跑）"}。`)));
     req.end();
   });
 }
@@ -145,6 +145,26 @@ function myIdIn(connection, chatId) {
   return memberIds.get(chatId);
 }
 
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** Looks a few times through the chat's latest messages for one this account sent with exactly this text. */
+async function findSent(conn, chatId, text, since) {
+  const me = await myIdIn(conn, chatId);
+  for (const delay of [2_000, 5_000, 10_000]) {
+    await sleep(delay);
+    try {
+      const id = requestId();
+      const waiting = conn.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 30_000);
+      conn.send({ type: "history:fetch", requestId: id, chatId, limit: 10 });
+      const page = await waiting;
+      const hit = page.messages.find((message) => (message.senderId === me || message.senderId === conn.state.profile?.userId)
+        && message.text === text && message.createdAt >= since - 30_000);
+      if (hit) return hit;
+    } catch {}
+  }
+  return undefined;
+}
+
 // A QR image is a login credential while valid: never write through an existing file or link, and keep it 0600.
 function clearPath(file) {
   try { lstatSync(file); unlinkSync(file); } catch (error) { if (error.code !== "ENOENT") throw error; }
@@ -194,9 +214,12 @@ try {
         if (frame.type === "auth:pin") console.log(JSON.stringify({ pin: frame.code, note: "請在手機 LINE 輸入這個 PIN" }));
       });
       connection.send({ type: "auth:start" });
-      const ready = await connection.until((frame) => frame.type === "auth:ready" || (frame.type === "auth:state" && frame.state === "error"), 300_000);
-      if (ready.type !== "auth:ready") fail("登入失敗或逾時，請重新執行 login。");
-      console.log(JSON.stringify({ signedIn: true, name: ready.profile.displayName }));
+      const ready = await connection.until((frame) => frame.type === "auth:ready" || (frame.type === "auth:state" && frame.state === "error"), 300_000)
+        .catch((error) => { clearPath(file); fail(`${error.message} QR 圖片已刪除；問使用者要不要重新執行 login。`); });
+      // The image is useless once login ends either way, and a credential until then: remove it now.
+      clearPath(file);
+      if (ready.type !== "auth:ready") fail("登入失敗或逾時，QR 圖片已刪除；問使用者要不要重新執行 login。");
+      console.log(JSON.stringify({ signedIn: true, name: ready.profile.displayName, note: "QR 圖片已刪除" }));
     }
   } else if (command === "chats") {
     const keyword = args.join(" ").trim().toLowerCase();
@@ -238,7 +261,7 @@ try {
     if (!temps.some((dir) => real.startsWith(dir + sep))) fail(`草稿檔要放在暫存資料夾（${temps.join("、")}）底下。`);
     // In a shared /tmp another user could pre-create the file and read or swap the draft: only our own, unshared file counts.
     const info = statSync(real);
-    if (!info.isFile() || info.nlink !== 1 || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o022)) fail("草稿檔必須是自己擁有、其他人不能寫入、沒有其他連結的一般檔案。");
+    if (!info.isFile() || info.nlink !== 1 || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o002)) fail("草稿檔必須是自己擁有、其他人不能寫入、沒有其他連結的一般檔案。");
     try { text = readFileSync(real, "utf8").replace(/\r?\n$/, ""); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
     // Read once, then gone: a later send can never pick up this draft by mistake.
     try { unlinkSync(real); } catch {}
@@ -247,27 +270,51 @@ try {
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
     connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
+    const startedAt = Date.now();
     let sent;
     try { sent = await waiting; } catch (error) {
-      // The service keeps sending after we stop waiting, and LINE may have taken a message the service reports as failed.
-      fail(`${error.message} 訊息可能已經送出：先用 history ${chatId} 5 確認，不要直接重送。`);
+      // The service keeps sending after we stop waiting, and LINE may have taken a message the service reports as failed:
+      // look for it before anyone thinks of sending it again.
+      const found = await findSent(connection, chatId, text, startedAt);
+      if (found) {
+        console.log(JSON.stringify({ sent: true, chatId, chat: nameOf(state, chatId), messageId: found.messageId, ...(replyTo ? { replyTo } : {}), text, note: `${error.message} 但已在最近訊息中確認送出` }));
+        process.exit(0);
+      }
+      console.log(JSON.stringify({ sent: "unknown", chatId, chat: nameOf(state, chatId), text, error: error.message, note: "最近訊息裡沒找到這則：可能沒送出，也可能還在途中。不要自行重送；告訴使用者，由他決定" }));
+      process.exit(1);
     }
     console.log(JSON.stringify({ sent: true, chatId, chat: nameOf(state, chatId), messageId: sent.messageId, ...(replyTo ? { replyTo } : {}), text }));
   } else if (command === "watch") {
-    console.error(`監看中：${state.profile?.displayName ?? ""}（Ctrl+C 結束）`);
-    let queue = Promise.resolve(); // keeps lines in arrival order while an OpenChat member id is looked up
-    connection.onFrame((frame) => {
-      if (frame.type === "__closed") { console.error("與服務的連線中斷。"); process.exit(1); }
-      if (frame.type !== "message") return;
-      const { message } = frame;
-      queue = queue.then(async () => {
-        const me = await myIdIn(connection, message.channelId);
-        // Own messages (sent here, on the phone or by a bot) are not news.
-        if (message.senderId === me || message.senderId === state.profile?.userId) return;
-        console.log(JSON.stringify(messageLine(message, nameOf(state, message.channelId), me)));
+    // Runs until stopped: when the service restarts (update, VM resume) it reconnects by itself.
+    let current = connection;
+    for (;;) {
+      console.error(`監看中：${current.state.profile?.displayName ?? ""}（Ctrl+C 結束）`);
+      await new Promise((closed) => {
+        let queue = Promise.resolve(); // keeps lines in arrival order while an OpenChat member id is looked up
+        current.onFrame((frame) => {
+          if (frame.type === "__closed") { closed(); return; }
+          if (frame.type !== "message") return;
+          const { message } = frame;
+          const conn = current;
+          queue = queue.then(async () => {
+            const me = await myIdIn(conn, message.channelId);
+            // Own messages (sent here, on the phone or by a bot) are not news.
+            if (message.senderId === me || message.senderId === conn.state.profile?.userId) return;
+            console.log(JSON.stringify(messageLine(message, nameOf(conn.state, message.channelId), me)));
+          });
+        });
       });
-    });
-    await new Promise(() => {});
+      console.error("與服務的連線中斷，重新連線中…");
+      memberIds.clear();
+      for (let attempt = 1; ; attempt++) {
+        await sleep(Math.min(30_000, attempt * 3_000));
+        try { current = await connect(config.server, { allowSignedOut: true }); break; } catch (error) { console.error(`重新連線失敗（${error.message}），稍後再試。`); }
+      }
+      if (!current.state.signedIn) fail("重新連上服務，但 LINE 已登出：照 CLAUDE.md〈QR 登入〉重新登入後再監看。");
+      for (const channel of current.state.channels) kindOf.set(channel.channelId, channel.kind);
+      current.onFrame((frame) => { if (frame.type === "channels" || frame.type === "channel") for (const channel of current.state.channels) kindOf.set(channel.channelId, channel.kind); });
+      console.log(JSON.stringify({ reconnected: true, at: new Date().toISOString(), note: "中斷期間的新訊息不會補送；需要時用 history 查" }));
+    }
   }
 } catch (error) {
   fail(error.message);
