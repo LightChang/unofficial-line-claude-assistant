@@ -24,7 +24,8 @@ has_token() {
 
 running() { node scripts/service.mjs running 2>/dev/null; }
 
-log "---- hook start pid=$$ env_len=${#LINE_SESSION_B64} session_bytes=$(wc -c < session.json 2>/dev/null || echo none)"
+session_b64_raw=${LINE_SESSION_B64:-}
+log "---- hook start pid=$$ env_len=${#session_b64_raw} session_bytes=$(wc -c 2>/dev/null < session.json || echo none)"
 
 if ! running >/dev/null; then
   status=0
@@ -46,7 +47,7 @@ if ! running >/dev/null; then
 fi
 
 # Tolerate a value pasted together with its own name ("LINE_SESSION_B64=…") and stray whitespace.
-session_b64=$(printf '%s' "${LINE_SESSION_B64:-}" | tr -d ' \t\r\n')
+session_b64=$(printf '%s' "$session_b64_raw" | tr -d ' \t\r\n')
 session_b64=${session_b64#LINE_SESSION_B64=}
 
 if has_token; then
