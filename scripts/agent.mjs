@@ -5,16 +5,21 @@
 //
 //   node scripts/agent.mjs chats [關鍵字]              列出聊天室（id、種類、未讀、名稱），依最近活動排序
 //   node scripts/agent.mjs history <chatId> [筆數]     讀最近的訊息（預設 20、最多 100），舊到新
-//   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>]   發送文字訊息：草稿檔內容原樣送出（只去掉結尾一個換行）；
-//                                                     文字不經命令列，shell 不會展開草稿裡的 $(…)、反引號、引號或 heredoc 結束標記
-//   node scripts/agent.mjs watch                       持續輸出別人傳來的新訊息，一則一行（Ctrl+C 結束）
+//   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --preview
+//                                                     發送前的預覽：聊天室、種類、被回覆的訊息與草稿全文，外加確認碼；不送出、不刪檔
+//   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --confirm <確認碼>
+//                                                     發送：聊天室、回覆對象與全文必須和產生確認碼的預覽完全相同，否則拒絕。
+//                                                     草稿檔內容原樣送出（只去掉結尾一個換行），不經命令列，shell 不會展開草稿內容
+//   node scripts/agent.mjs watch [--important]         持續輸出別人傳來的新訊息，一則一行；--important 只輸出私訊、@ 自己與 @全體
 //   node scripts/agent.mjs status                      LINE 是否已登入、帳號名稱、聊天室數
 //   node scripts/agent.mjs login <qr.png>              QR 登入：把 QR code 存成圖片（給手機掃），有 PIN 時印出，登入完成後結束
 //
 // 輸出是一行一筆的 JSON，方便程式處理；錯誤印在標準錯誤，結束碼非 0。
 import { lstatSync, readFileSync, realpathSync, statSync, unlinkSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { request } from "node:http";
 import { WebSocket } from "ws";
 import QRCode from "qrcode";
@@ -22,6 +27,12 @@ import { loadConfig } from "../dist/config.js";
 
 // The QR image is a login credential while it is valid: keep every file this script writes private.
 process.umask(0o077);
+
+// Paths on the command line are relative to where this was run from; config.yaml is always the project's own.
+const invokedFrom = process.cwd();
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+process.chdir(root);
+const argPath = (path) => resolve(invokedFrom, path);
 
 const WAIT_MS = 15_000;
 const WILDCARD = { "0.0.0.0": "127.0.0.1", "::": "::1" };
@@ -78,7 +89,7 @@ async function connect(server, { allowSignedOut = false } = {}) {
     const listener = (frame) => {
       if (frame.type === "__closed") { clearTimeout(timer); listeners.delete(listener); reject(new Error("與服務的連線中斷。")); return; }
       if (frame.type === "error" && match.requestId && frame.requestId === match.requestId) {
-        clearTimeout(timer); listeners.delete(listener); reject(new Error(`${frame.code}：${frame.message}`)); return;
+        clearTimeout(timer); listeners.delete(listener); reject(Object.assign(new Error(`${frame.code}：${frame.message}`), { code: frame.code })); return;
       }
       if (match(frame)) { clearTimeout(timer); listeners.delete(listener); resolve(frame); }
     };
@@ -86,11 +97,17 @@ async function connect(server, { allowSignedOut = false } = {}) {
   });
   // "restoring" comes first after a restart; wait for where it lands.
   const readyOrIdle = until((frame) => frame.type === "auth:ready" || (frame.type === "auth:state" && (frame.state === "idle" || frame.state === "error")), 60_000);
-  await new Promise((resolve, reject) => {
-    socket.once("open", resolve);
-    socket.once("unexpected-response", () => reject(new Error("服務拒絕了 WebSocket 連線。")));
-    socket.once("error", () => reject(new Error("連不上服務的 WebSocket。")));
-  });
+  readyOrIdle.catch(() => {}); // awaited below; if the socket never opens, its rejection must not crash the process
+  try {
+    await new Promise((resolve, reject) => {
+      socket.once("open", resolve);
+      socket.once("unexpected-response", () => reject(new Error("服務拒絕了 WebSocket 連線。")));
+      socket.once("error", () => reject(new Error("連不上服務的 WebSocket。")));
+    });
+  } catch (error) {
+    socket.terminate();
+    throw error;
+  }
   const first = await readyOrIdle;
   state.signedIn = first.type === "auth:ready";
   if (!state.signedIn && !allowSignedOut) throw new Error("LINE 尚未登入。先執行 node scripts/agent.mjs login <qr.png>，把 QR code 給使用者用手機掃。");
@@ -147,18 +164,20 @@ function myIdIn(connection, chatId) {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** Looks a few times through the chat's latest messages for one this account sent with exactly this text. */
+/** Looks a few times through the chat's latest messages for one this account sent with exactly this text (about a minute at most). */
 async function findSent(conn, chatId, text, since) {
-  const me = await myIdIn(conn, chatId);
   for (const delay of [2_000, 5_000, 10_000]) {
     await sleep(delay);
     try {
+      // The send may have failed because the connection dropped: look through a fresh one.
+      if (conn.state.closed) conn = await connect(config.server);
+      const me = await myIdIn(conn, chatId);
       const id = requestId();
-      const waiting = conn.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 30_000);
+      const waiting = conn.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 10_000);
       conn.send({ type: "history:fetch", requestId: id, chatId, limit: 10 });
       const page = await waiting;
       const hit = page.messages.find((message) => (message.senderId === me || message.senderId === conn.state.profile?.userId)
-        && message.text === text && message.createdAt >= since - 30_000);
+        && message.text === text && message.createdAt >= since - 5_000);
       if (hit) return hit;
     } catch {}
   }
@@ -168,6 +187,46 @@ async function findSent(conn, chatId, text, since) {
 // A QR image is a login credential while valid: never write through an existing file or link, and keep it 0600.
 function clearPath(file) {
   try { lstatSync(file); unlinkSync(file); } catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+
+/** What the user confirms: target chat, reply target and exact text. send refuses anything that does not match it. */
+function confirmCode(chatId, replyTo, text) {
+  return createHash("sha256").update(JSON.stringify([chatId, replyTo ?? null, text])).digest("hex").slice(0, 12);
+}
+
+/** Reads a draft that must be our own private file in the temp folder; with `consume`, deletes it after reading. */
+function readDraft(draft, { consume }) {
+  let real;
+  try { real = realpathSync(argPath(draft)); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
+  // Drafts live in the temp folder; refusing anything else keeps a misled call from sending session.json or config.yaml.
+  const temps = [...new Set(["/tmp", tmpdir()].map((dir) => { try { return realpathSync(dir); } catch { return dir; } }))];
+  if (!temps.some((dir) => real.startsWith(dir + sep))) fail(`草稿檔要放在暫存資料夾（${temps.join("、")}）底下。`);
+  // In a shared /tmp another user could pre-create the file and read or swap the draft: only our own, unshared file counts.
+  const info = statSync(real);
+  if (!info.isFile() || info.nlink !== 1 || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o002)) fail("草稿檔必須是自己擁有、其他人不能寫入、沒有其他連結的一般檔案。");
+  let text;
+  try { text = readFileSync(real, "utf8").replace(/\r?\n$/, ""); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
+  // Read once, then gone: a later send can never pick up this draft by mistake.
+  if (consume) { try { unlinkSync(real); } catch {} }
+  if (!text.trim()) fail("草稿檔是空的。");
+  return text;
+}
+
+/** Splits `--name value` options (and bare `--flag`s) from positional arguments. */
+function parseOptions(list, valued, flags) {
+  const options = {};
+  const positional = [];
+  for (let index = 0; index < list.length; index++) {
+    const arg = list[index];
+    if (valued.includes(arg)) {
+      const value = list[++index];
+      if (!value || value.startsWith("--")) fail(`${arg} 後面要接值。`);
+      options[arg.slice(2)] = value;
+    } else if (flags.includes(arg)) options[arg.slice(2)] = true;
+    else if (arg.startsWith("--")) fail(`不認得的選項 ${arg}。`);
+    else positional.push(arg);
+  }
+  return { options, positional };
 }
 
 function nameOf(state, chatId) {
@@ -181,12 +240,12 @@ function requireChat(state, chatId) {
 
 const [command, ...args] = process.argv.slice(2);
 if (!["chats", "history", "send", "watch", "status", "login"].includes(command)) {
-  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] | send <chatId> --file <草稿檔> [--reply <messageId>] | watch | status | login <qr.png>");
+  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] | send <chatId> --file <草稿檔> [--reply <messageId>] (--preview | --confirm <確認碼>) | watch [--important] | status | login <qr.png>");
   process.exit(2);
 }
 
 let config;
-try { config = await loadConfig(); } catch { fail("無法讀取 config.yaml。"); }
+try { config = await loadConfig(root); } catch { fail("無法讀取 config.yaml。"); }
 let connection;
 try { connection = await connect(config.server, { allowSignedOut: command === "status" || command === "login" }); } catch (error) { fail(error.message); }
 const { state } = connection;
@@ -198,8 +257,10 @@ try {
   if (command === "status") {
     console.log(JSON.stringify({ signedIn: state.signedIn, ...(state.profile ? { name: state.profile.displayName } : {}), chats: state.channels.length }));
   } else if (command === "login") {
-    const [file] = args;
-    if (!file) fail("缺少 QR 圖片的輸出路徑，例如 login /tmp/line-qr.png。");
+    if (!args[0]) fail("缺少 QR 圖片的輸出路徑，例如 login /tmp/line-qr.png。");
+    const file = argPath(args[0]);
+    // Stopped from outside (Monitor, TaskStop, Ctrl+C): the image must not outlive this process either.
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => { clearPath(file); process.exit(1); });
     if (state.signedIn) {
       console.log(JSON.stringify({ signedIn: true, name: state.profile?.displayName, note: "已經登入，不需要掃碼" }));
     } else {
@@ -246,46 +307,61 @@ try {
     const me = await myIdIn(connection, chatId);
     for (const message of page.messages) console.log(JSON.stringify(messageLine(message, name, me)));
   } else if (command === "send") {
-    const replyIndex = args.indexOf("--reply");
-    const replyTo = replyIndex >= 0 ? args[replyIndex + 1] : undefined;
-    if (replyIndex >= 0 && (!replyTo || replyTo.startsWith("--"))) fail("--reply 後面要接 messageId。");
-    const rest = replyIndex >= 0 ? [...args.slice(0, replyIndex), ...args.slice(replyIndex + 2)] : args;
-    const [chatId, flag, draft, ...extra] = rest;
+    const { options, positional } = parseOptions(args, ["--file", "--reply", "--confirm"], ["--preview"]);
+    const [chatId, ...extra] = positional;
+    const replyTo = options.reply;
     // The text comes only from a file, never from the command line, so no shell ever parses the draft.
-    if (flag !== "--file" || !draft || extra.length) fail("用法：send <chatId> --file <草稿檔> [--reply <messageId>]");
-    let text;
-    // Drafts live in the temp folder; refusing anything else keeps a misled call from sending session.json or config.yaml.
-    let real;
-    try { real = realpathSync(draft); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
-    const temps = [...new Set(["/tmp", tmpdir()].map((dir) => { try { return realpathSync(dir); } catch { return dir; } }))];
-    if (!temps.some((dir) => real.startsWith(dir + sep))) fail(`草稿檔要放在暫存資料夾（${temps.join("、")}）底下。`);
-    // In a shared /tmp another user could pre-create the file and read or swap the draft: only our own, unshared file counts.
-    const info = statSync(real);
-    if (!info.isFile() || info.nlink !== 1 || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o002)) fail("草稿檔必須是自己擁有、其他人不能寫入、沒有其他連結的一般檔案。");
-    try { text = readFileSync(real, "utf8").replace(/\r?\n$/, ""); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
-    // Read once, then gone: a later send can never pick up this draft by mistake.
-    try { unlinkSync(real); } catch {}
-    if (!text.trim()) fail("草稿檔是空的。");
-    requireChat(state, chatId);
-    const id = requestId();
-    const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
-    connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
-    const startedAt = Date.now();
-    let sent;
-    try { sent = await waiting; } catch (error) {
-      // The service keeps sending after we stop waiting, and LINE may have taken a message the service reports as failed:
-      // look for it before anyone thinks of sending it again.
-      const found = await findSent(connection, chatId, text, startedAt);
-      if (found) {
-        console.log(JSON.stringify({ sent: true, chatId, chat: nameOf(state, chatId), messageId: found.messageId, ...(replyTo ? { replyTo } : {}), text, note: `${error.message} 但已在最近訊息中確認送出` }));
-        process.exit(0);
-      }
-      console.log(JSON.stringify({ sent: "unknown", chatId, chat: nameOf(state, chatId), text, error: error.message, note: "最近訊息裡沒找到這則：可能沒送出，也可能還在途中。不要自行重送；告訴使用者，由他決定" }));
-      process.exit(1);
+    if (!chatId || extra.length || !options.file || (options.preview ? options.confirm : !options.confirm)) {
+      fail("用法：send <chatId> --file <草稿檔> [--reply <messageId>] --preview，使用者確認後再用 --confirm <確認碼> 送出。");
     }
-    console.log(JSON.stringify({ sent: true, chatId, chat: nameOf(state, chatId), messageId: sent.messageId, ...(replyTo ? { replyTo } : {}), text }));
+    if (options.preview) {
+      const text = readDraft(options.file, { consume: false });
+      requireChat(state, chatId);
+      let replied;
+      if (replyTo) {
+        const id = requestId();
+        const waiting = connection.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 60_000);
+        connection.send({ type: "history:fetch", requestId: id, chatId, limit: 100 });
+        const found = (await waiting).messages.find((message) => message.messageId === replyTo);
+        if (!found) fail(`在這個聊天室最近 100 則裡找不到要回覆的訊息 ${replyTo}。`);
+        replied = { messageId: replyTo, from: found.senderName, text: found.text?.slice(0, 80) ?? found.contentType };
+      }
+      console.log(JSON.stringify({
+        preview: true, chat: nameOf(state, chatId), kind: kindOf.get(chatId), chatId,
+        ...(replied ? { replyTo: replied } : {}), text, confirm: confirmCode(chatId, replyTo, text),
+        note: "把 chat、kind、replyTo 與 text 原樣給使用者確認；確認後用同樣的參數加 --confirm <confirm> 送出（不要加 --preview）",
+      }));
+    } else {
+      const text = readDraft(options.file, { consume: true });
+      if (options.confirm !== confirmCode(chatId, replyTo, text)) fail("確認碼不符：聊天室、回覆對象或草稿內容和預覽時不同。草稿檔已刪除，重新寫草稿並 --preview 給使用者確認。");
+      requireChat(state, chatId);
+      const id = requestId();
+      const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
+      connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
+      const startedAt = Date.now();
+      const result = { chatId, chat: nameOf(state, chatId), ...(replyTo ? { replyTo } : {}), text };
+      let sent;
+      try { sent = await waiting; } catch (error) {
+        // Refused before anything went to LINE: certainly not sent.
+        if (["INVALID_REQUEST", "UNKNOWN_CHAT", "RATE_LIMITED", "UPLOAD_EXPIRED"].includes(error.code)) {
+          console.log(JSON.stringify({ sent: false, ...result, error: error.message, note: "服務在送出前就拒絕了，訊息沒有送出。告訴使用者原因" }));
+          process.exit(1);
+        }
+        // The service keeps sending after we stop waiting, and LINE may have taken a message the service reports as failed:
+        // look for it before anyone thinks of sending it again.
+        const found = await findSent(connection, chatId, text, startedAt);
+        if (found) {
+          console.log(JSON.stringify({ sent: true, ...result, messageId: found.messageId, note: `${error.message} 但已在最近訊息中確認送出` }));
+          process.exit(0);
+        }
+        console.log(JSON.stringify({ sent: "unknown", ...result, error: error.message, note: "最近訊息裡沒找到這則：可能沒送出，也可能還在途中。不要自行重送；告訴使用者，由他決定" }));
+        process.exit(1);
+      }
+      console.log(JSON.stringify({ sent: true, ...result, messageId: sent.messageId }));
+    }
   } else if (command === "watch") {
     // Runs until stopped: when the service restarts (update, VM resume) it reconnects by itself.
+    const { options } = parseOptions(args, [], ["--important"]);
     let current = connection;
     for (;;) {
       console.error(`監看中：${current.state.profile?.displayName ?? ""}（Ctrl+C 結束）`);
@@ -300,7 +376,10 @@ try {
             const me = await myIdIn(conn, message.channelId);
             // Own messages (sent here, on the phone or by a bot) are not news.
             if (message.senderId === me || message.senderId === conn.state.profile?.userId) return;
-            console.log(JSON.stringify(messageLine(message, nameOf(conn.state, message.channelId), me)));
+            const line = messageLine(message, nameOf(conn.state, message.channelId), me);
+            // Important = private chats and messages that mention this account or everyone.
+            if (options.important && line.kind !== "user" && !line.mentionsMe && !line.mentionsAll) return;
+            console.log(JSON.stringify(line));
           });
         });
       });

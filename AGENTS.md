@@ -25,7 +25,7 @@
 | `linejs.sh` / `linejs.ps1` | 根目錄管理腳本（POSIX sh／PowerShell，功能相同）：`start｜stop｜restart｜login｜logout｜token｜help`；只是 `node dist/main.js`、`scripts/service.mjs`（依 `linejs.pid` 停止服務，只終止命令列為本專案 `dist/main.js` 的程序）、`scripts/cli.mjs` 的捷徑，不得加入額外權限或繞過 CLI／服務的檢查。`linejs.ps1` 必須保留 UTF-8 BOM 與主控台 UTF-8 設定（Windows PowerShell 5.1 否則中文亂碼），兩支腳本的指令與行為要同步修改 |
 | `src/http/apiToken.ts` | 機器人 Token：明文存於 `config.yaml` 的 `api.token`（CLI 產生／撤銷時只改寫該鍵並設 0600，舊 `api-token.json` 啟動時刪除） |
 | `src/cli.ts`（`token`／`token --revoke`） | 機器人 Token 的唯一產生／撤銷入口（網頁不提供 API 視窗，前端不得再加入 Token 管理 UI） |
-| `scripts/agent.mjs` | 給 Claude 用的命令列介面（`status｜chats｜history｜send｜watch｜login`，一行一筆 JSON）；經正在執行的服務的 WS 操作，不直接讀寫 session |
+| `scripts/agent.mjs` | 給 Claude 用的命令列介面（`status｜chats｜history｜send｜watch｜login`，一行一筆 JSON）；經正在執行的服務的 WS 操作，不直接讀寫 session。發送須先 `--preview` 取得確認碼再 `--confirm`，出錯時自行查證是否已送出；`watch --important` 只輸出重要訊息、斷線自動重連；login 結束即刪 QR 圖 |
 | `.claude/settings.json` / `scripts/cloud-start.sh` | `permissions.deny` 擋 Claude 讀登入資料與印環境變數（第二道防線，主規則在 CLAUDE.md）；Claude Code 雲端 session 的 SessionStart hook：只在 `CLAUDE_CODE_REMOTE=true` 時安裝、建置、還原登入（`LINE_SESSION_B64`）、啟動服務並探測能否連到 LINE；本機什麼都不做 |
 | `scripts/update.mjs` | 更新到 fork 上的新版：`check` 列出新 commit 與會改變 Claude 規則／權限／執行程式的檔案；`apply <commit>` 只快轉到使用者確認過的 commit，雲端接著重跑 hook |
 | `src/net/proxy.ts` | 偵測到 `HTTPS_PROXY`／`HTTP_PROXY` 時讓 LINE 連線與服務自己的請求經代理（雲端出口代理） |

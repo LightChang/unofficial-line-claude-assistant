@@ -15,7 +15,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
 
 /** Paths whose changes alter Claude's instructions or permissions, what runs at session start, or what gets installed. */
-const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md", "scripts/", "linejs.sh", "linejs.ps1", ".npmrc", "package.json", "package-lock.json"];
+const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md", "scripts/", "web/vite.config.mjs", "linejs.sh", "linejs.ps1", ".npmrc", "package.json", "package-lock.json"];
 /** Paths whose changes reach Claude fully only in a new session (loaded once when the session starts). */
 const SESSION_LOADED = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md"];
 
@@ -94,9 +94,7 @@ if (command === "check") {
     // The running service still holds the old build; stop it so the hook reinstalls, rebuilds and starts the new one.
     spawnSync(process.execPath, ["scripts/service.mjs", "stop"], { stdio: "ignore" });
     const hook = spawnSync("sh", ["scripts/cloud-start.sh"], { encoding: "utf8" });
-    result.hook = (hook.stdout || "").split("\n").filter(Boolean);
-    const status = spawnSync(process.execPath, ["scripts/agent.mjs", "status"], { encoding: "utf8" });
-    try { result.status = JSON.parse(status.stdout.trim().split("\n").pop()); } catch { result.status = { error: (status.stderr || "").trim() }; }
+    result.hook = (hook.stdout || "").split("\n").filter(Boolean); // ends with the LINE sign-in state
   } else {
     result.restart = "本機：服務在執行的話，用 ./linejs.sh restart 換成新版";
   }
