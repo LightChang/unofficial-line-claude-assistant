@@ -17,7 +17,7 @@ process.chdir(root);
 /** Paths whose changes alter Claude's instructions or permissions, what runs at session start, or what gets installed. */
 const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md", "scripts/", "web/vite.config.mjs", "linejs.sh", "linejs.ps1", ".npmrc", "package.json", "package-lock.json"];
 /** Code the service runs while signed in to LINE: not "sensitive" in the sense above, but it can read the login and talk to the network. */
-const RUNS_WITH_LOGIN = ["src/", "web/"];
+const RUNS_WITH_LOGIN = ["src/", "web/", "config.example.yaml"]; // the example becomes config.yaml in every new cloud session
 /** Paths whose changes reach Claude fully only in a new session (loaded once when the session starts). */
 const SESSION_LOADED = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md"];
 

@@ -29,20 +29,27 @@ running() { node scripts/service.mjs running 2>/dev/null; }
 session_b64_raw=${LINE_SESSION_B64:-}
 log "---- hook start pid=$$ env_len=${#session_b64_raw} session_bytes=$(wc -c 2>/dev/null < session.json || echo none)"
 
+# The setup log holds install and build output only (no LINE data): show its end so Claude need not go and read it.
+tail_log() {
+  tail -20 "$SETUP_LOG" | while IFS= read -r line; do say "  ${line}"; done
+}
+
 if ! running >/dev/null; then
   status=0
   node scripts/service.mjs ready >>"$SETUP_LOG" 2>&1 || status=$?
   if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
     log "npm ci"
     if ! npm ci --include=dev >>"$SETUP_LOG" 2>&1; then
-      say "npm ci 失敗，服務沒有啟動。詳情：tail -50 ${SETUP_LOG}"
+      say "npm ci 失敗，服務沒有啟動。紀錄最後 20 行："
+      tail_log
       exit 0
     fi
   fi
   if [ "$status" -ne 0 ]; then
     log "npm run build"
     if ! npm run build >>"$SETUP_LOG" 2>&1; then
-      say "建置失敗，服務沒有啟動。詳情：tail -50 ${SETUP_LOG}"
+      say "建置失敗，服務沒有啟動。紀錄最後 20 行："
+      tail_log
       exit 0
     fi
   fi
@@ -114,6 +121,12 @@ say "LINE 狀態：${state}"
 case "$state" in
   *'"signedIn":true'*)
     say "LINE 已登入。用 node scripts/agent.mjs 操作（chats／history／send／watch），規則見 CLAUDE.md。"
+    ;;
+  *'"loggingIn":true'*)
+    say "服務正在進行 QR 登入（上一個 login 還沒結束），約 3 分鐘後再用 node scripts/agent.mjs status 查。"
+    ;;
+  *'錯誤：'*)
+    say "無法取得 LINE 登入狀態（服務還在啟動或回應太慢）。稍後用 node scripts/agent.mjs status 再查；這不代表登入資料失效。"
     ;;
   *)
     say "LINE 尚未登入。安裝與還原紀錄：${SETUP_LOG}"

@@ -175,7 +175,7 @@ function within(promise, ms) {
 
 /**
  * Looks a few times through the chat's latest messages for one this account sent with exactly this text.
- * Everything, reconnecting included, ends by `deadline`, so send always answers within Bash's default two minutes.
+ * Everything, reconnecting included, ends by `deadline`; with the connection and reply check before it, a send can take a few minutes at worst, hence the 300-second Bash timeout in CLAUDE.md.
  */
 async function findSent(conn, chatId, text, since, deadline) {
   for (const delay of [2_000, 5_000, 10_000]) {
@@ -386,7 +386,12 @@ try {
         const id = requestId();
         const waiting = connection.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 30_000);
         connection.send({ type: "history:fetch", requestId: id, chatId, limit: 100 });
-        if (!(await waiting).messages.some((message) => message.messageId === replyTo)) {
+        let page;
+        try { page = await waiting; } catch (error) {
+          console.log(JSON.stringify({ sent: false, chatId, chat: nameOf(state, chatId), replyTo, text, error: error.message, note: "送出前重讀聊天室失敗，沒有送出。告訴使用者，稍後從預覽重來" }));
+          process.exit(1);
+        }
+        if (!page.messages.some((message) => message.messageId === replyTo)) {
           console.log(JSON.stringify({ sent: false, chatId, chat: nameOf(state, chatId), replyTo, text, note: "要回覆的訊息已不在這個聊天室最近 100 則裡，沒有送出。告訴使用者，問要不要改成不回覆直接送" }));
           process.exit(1);
         }
@@ -395,7 +400,7 @@ try {
       const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
       connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
       const startedAt = Date.now();
-      const deadline = startedAt + 100_000; // the whole send answers within Bash's default two minutes
+      const deadline = startedAt + 100_000; // checking for the message ends within 100 s of sending it
       const result = { chatId, chat: nameOf(state, chatId), ...(replyTo ? { replyTo } : {}), text };
       let sent;
       try { sent = await waiting; } catch (error) {
@@ -435,7 +440,8 @@ try {
           const { message } = frame;
           const conn = current;
           queue = queue.then(async () => {
-            const me = await myIdIn(conn, message.channelId);
+            // A slow OpenChat member lookup must not hold up every other chat's messages for long.
+            const me = await within(myIdIn(conn, message.channelId), 5_000).catch(() => undefined);
             // Own messages (sent here, on the phone or by a bot) are not news.
             if (message.senderId === me || message.senderId === conn.state.profile?.userId) return;
             const line = messageLine(message, nameOf(conn.state, message.channelId), me);

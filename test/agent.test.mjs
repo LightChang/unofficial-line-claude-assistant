@@ -257,6 +257,22 @@ test("send: a reply whose message the service no longer has is not sent", async 
   assert.equal(fake.sent().length, 0);
 });
 
+test("send: if the chat cannot be read again before a reply, nothing is sent and the result says so", async (t) => {
+  let historyCalls = 0;
+  const { fake, dir } = await setup(t, {
+    behave: (frame, ws) => {
+      if (frame.type !== "history:fetch" || ++historyCalls === 1) return; // the preview's read works, the one before sending fails
+      ws.send(JSON.stringify({ type: "error", requestId: frame.requestId, code: "HISTORY_FAILED", message: "x" }));
+      return "handled";
+    },
+  });
+  const { file, preview: shown } = await preview(t, dir, "c1", "hello", ["--reply", "m0"]);
+  const result = await run(dir, ["send", "c1", "--file", file, "--reply", "m0", "--confirm", shown.confirm]);
+  assert.equal(result.code, 1);
+  assert.equal(result.lines[0].sent, false);
+  assert.equal(fake.sent().length, 0);
+});
+
 test("watch --important: only private chats and mentions, LINE state changes, and a reconnect after a restart", async (t) => {
   const { fake, dir } = await setup(t);
   const push = (ws, message) => ws.send(JSON.stringify({ type: "message", message: { createdAt: Date.now(), senderName: "B", ...message } }));
