@@ -427,8 +427,10 @@ try {
         current.onFrame((frame) => {
           if (frame.type === "__closed") { closed(); return; }
           // LINE itself dropping (e.g. logged out by a newer session) leaves the service up but silent: say so.
-          if (frame.type === "status") { console.log(JSON.stringify({ lineConnection: frame.state, at: new Date().toISOString() })); return; }
-          if (frame.type === "auth:state" && frame.state !== "ready") { console.log(JSON.stringify({ signedIn: false, state: frame.state, note: "LINE 已登出：照 CLAUDE.md〈QR 登入〉重新登入" })); return; }
+          // Through the same queue as messages, so lines come out in the order the service sent them.
+          const say = (line) => { queue = queue.then(() => console.log(JSON.stringify(line))); };
+          if (frame.type === "status") { say({ lineConnection: frame.state, at: new Date().toISOString() }); return; }
+          if (frame.type === "auth:state" && frame.state !== "ready") { say({ signedIn: false, state: frame.state, note: "LINE 已登出：照 CLAUDE.md〈QR 登入〉重新登入" }); return; }
           if (frame.type !== "message") return;
           const { message } = frame;
           const conn = current;

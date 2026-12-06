@@ -51,7 +51,7 @@ npm run cli -- login|logout|token
 ./linejs.sh start|stop|restart|login|logout|token   # Windows：.\linejs.ps1 <同樣指令>
 ```
 
-後端 `tsc` 建置，前端 Vite 建置；`npm test` 使用 `node --test` 與 Mock Provider。修改後做針對性驗證並啟動實際程序或操作瀏覽器，不可只憑型別檢查宣告完成。測試應驗證消費者可見行為、邊界、轉移與錯誤，不測程式字串或單純 wiring。`.github/workflows/ci.yml` 於 push／PR 以 Node 22 乾淨安裝執行 typecheck、test 與 `npm audit --audit-level=high`（唯讀權限、不用任何 secret）；CI 通過不代替實際程序或瀏覽器驗證，也不代替真實帳號實測。
+後端 `tsc` 建置，前端 Vite 建置；`npm test` 使用 `node --test` 與 Mock Provider。修改後做針對性驗證並啟動實際程序或操作瀏覽器，不可只憑型別檢查宣告完成。測試應驗證消費者可見行為、邊界、轉移與錯誤，不測程式字串或單純 wiring。給 Claude 用的腳本以子程序實際執行來測：`test/agent.test.mjs` 對假服務跑 `scripts/agent.mjs`（預覽／確認碼發送、送出失敗的查證、watch 過濾與重連、登入與 QR 清理），`test/update.test.mjs` 在暫存 git repo 跑 `scripts/update.mjs`；改這些腳本或 CLAUDE.md 的對應流程時一併更新。`.github/workflows/ci.yml` 於 push／PR 以 Node 22 乾淨安裝執行 typecheck、test 與 `npm audit --audit-level=high`（唯讀權限、不用任何 secret）；CI 通過不代替實際程序或瀏覽器驗證，也不代替真實帳號實測。
 
 以真實帳號驗證時用**次要帳號** QR 掃碼，確認能收到真實訊息、重啟後 session 復用且 `session.json` 權限為 600。未經實測不得宣稱已以真實帳號驗證。
 
