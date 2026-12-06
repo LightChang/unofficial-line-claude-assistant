@@ -6,7 +6,7 @@ Let Claude manage your LINE messages: in a Claude Code cloud session it finds ch
 
 > **Unofficial project**, not affiliated with LINE or Anthropic. It uses unofficial LINE APIs and may cause account restrictions or bans; **try it with a secondary account first**.
 
-**Quick navigation**: [Using it from Claude Code on the web](#using-it-from-claude-code-on-the-web)｜[Features](#features)｜[Running on your own computer](#running-on-your-own-computer)｜[Security notes](#security-notes)｜[Technical reference](docs/reference.en.md)｜[Security policy](SECURITY.md)
+**Quick navigation**: [Using it from Claude Code on the web](#using-it-from-claude-code-on-the-web)｜[Security self-check](#security-self-check-recommended-before-logging-in)｜[Features](#features)｜[Running on your own computer](#running-on-your-own-computer)｜[Security notes](#security-notes)｜[Technical reference](docs/reference.en.md)｜[Security policy](SECURITY.md)
 
 ## Using it from Claude Code on the web
 
@@ -35,6 +35,22 @@ Please set up Unofficial LINE Claude Assistant for me, and tell me before each c
 ```
 
 Details, caveats, and advanced settings: [docs/cloud.md](docs/cloud.md) (Traditional Chinese).
+
+## Security self-check (recommended before logging in)
+
+This project touches your LINE account, so do not rely on this README alone. After the session starts and **before you scan the QR code**, send this to Claude so it inspects the code itself:
+
+```text
+Before I log in to LINE, please inspect this repo with your own tools instead of quoting the README:
+1. Which URLs do src, web, scripts, .claude/settings.json and package.json connect to? Apart from LINE's domains and local 127.0.0.1, is any data sent anywhere else?
+2. Can session.json (login data), message contents, the QR code or the PIN end up in logs, files, git, or anywhere else?
+3. What do the SessionStart hook (scripts/cloud-start.sh) and the npm install actually run? Do any dependencies have install scripts?
+4. Are all dependency versions pinned? Run npm audit: are there any high or critical advisories?
+5. What did the recent commits change, and does anything look suspicious?
+List any problems with evidence; if there are none, say which files you checked and which commands you ran.
+```
+
+A second layer of protection: an environment set up as in "Using it from Claude Code on the web" only allows LINE's domains and package managers, so even code that tried to send your data to another site could not reach it (GitHub and the Anthropic API are not restricted by that list). Report problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## Features
 
