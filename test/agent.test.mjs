@@ -72,12 +72,15 @@ async function fakeService(t, { auth = "ready", channels = [{ channelId: "c1", k
   return fake;
 }
 
-function run(dir, args, { timeout = 60_000 } = {}) {
+function run(dir, args, { timeout = 60_000, stopWhen } = {}) {
   return new Promise((done) => {
     const child = spawn(process.execPath, [join(dir, "scripts/agent.mjs"), ...args], { cwd: dir, env: { ...process.env, CLAUDE_CODE_REMOTE: "" } });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => { stdout += chunk; });
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      if (stopWhen && stdout.split("\n").filter(Boolean).some((line) => stopWhen(JSON.parse(line)))) child.kill("SIGTERM");
+    });
     child.stderr.on("data", (chunk) => { stderr += chunk; });
     const timer = setTimeout(() => child.kill("SIGKILL"), timeout);
     child.on("close", (code) => {
@@ -87,11 +90,11 @@ function run(dir, args, { timeout = 60_000 } = {}) {
   });
 }
 
-async function draft(t, text) {
+async function draft(t, text, mode = 0o600) {
   const dir = await mkdtemp(join(tmpdir(), "agent-draft-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, "draft.txt");
-  await writeFile(file, text, { mode: 0o600 });
+  await writeFile(file, text, { mode });
   return file;
 }
 
@@ -154,6 +157,24 @@ test("send: a confirmation code works once, only for what was previewed, and can
   assert.equal(wrongChat.code, 1);
 
   assert.equal(fake.sent().length, 1, "only the first, previewed send went out");
+});
+
+test("send: a draft the Write tool leaves readable by others (0644) is accepted", async (t) => {
+  const { fake, dir } = await setup(t);
+  const file = await draft(t, "hello", 0o644);
+  const shown = await run(dir, ["send", "c1", "--file", file, "--preview"]);
+  assert.equal(shown.code, 0, shown.stderr);
+  const sent = await run(dir, ["send", "c1", "--file", file, "--confirm", shown.lines[0].confirm]);
+  assert.equal(sent.lines[0].sent, true, sent.stderr);
+  assert.equal(fake.sent().length, 1);
+});
+
+test("send: dropping the reply after the preview voids the confirmation", async (t) => {
+  const { fake, dir } = await setup(t);
+  const { file, preview: shown } = await preview(t, dir, "c1", "hello", ["--reply", "m0"]);
+  const result = await run(dir, ["send", "c1", "--file", file, "--confirm", shown.confirm]);
+  assert.equal(result.code, 1);
+  assert.equal(fake.sent().length, 0);
 });
 
 test("send: refuses to send without a preview, a draft outside the temp folder, or a shared file", async (t) => {
@@ -291,13 +312,47 @@ test("watch --important: only private chats and mentions, LINE state changes, an
       ws.send(JSON.stringify({ type: "auth:state", state: "idle" }));
     }, 200);
   };
-  const result = await run(dir, ["watch", "--important"], { timeout: 12_000 });
+  const result = await run(dir, ["watch", "--important"], { timeout: 45_000, stopWhen: (line) => line.signedIn === false });
   const seen = result.lines.map((line) => line.messageId ?? (line.reconnected ? "reconnected" : line.lineConnection ?? (line.signedIn === false ? "signedOut" : "?")));
   assert.deepEqual(seen, ["b", "c", "reconnecting", "reconnected", "e", "signedOut"]);
   assert.equal(result.lines.find((line) => line.messageId === "b").mentionsMe, true);
   assert.equal(result.lines.find((line) => line.messageId === "e").mentionsAll, true);
   assert.equal(result.lines.find((line) => line.messageId === "c").kind, "user");
 });
+
+test("status: signed in, with the account and LINE connection the hook reports", async (t) => {
+  const { dir } = await setup(t);
+  const status = await run(dir, ["status"]);
+  assert.equal(status.code, 0, status.stderr);
+  assert.deepEqual(status.lines[0], { signedIn: true, name: "Me", chats: 2, lineConnection: "listening" });
+  assert.match(status.stdout, /"signedIn":true/, "cloud-start.sh matches this exact text");
+});
+
+for (const outcome of ["success", "failure"]) {
+  test(`login: the QR image is removed once login ends in ${outcome}`, async (t) => {
+    const { dir } = await setup(t, {
+      auth: "idle",
+      behave: (frame, ws) => {
+        if (frame.type !== "auth:start") return;
+        ws.send(JSON.stringify({ type: "auth:qr", url: "https://example.invalid/qr" }));
+        setTimeout(() => ws.send(JSON.stringify(outcome === "success"
+          ? { type: "auth:ready", profile: { userId: "u1", displayName: "Me" } }
+          : { type: "auth:state", state: "error" })), 500);
+      },
+    });
+    const qr = join(await mkdtemp(join(tmpdir(), "agent-qr-")), "qr.png");
+    t.after(() => rm(resolve(qr, ".."), { recursive: true, force: true }));
+    const result = await run(dir, ["login", qr]);
+    assert.equal(result.lines[0].qr, qr);
+    if (outcome === "success") {
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(result.lines[1].signedIn, true);
+    } else {
+      assert.equal(result.code, 1);
+    }
+    assert.equal(await exists(qr), false);
+  });
+}
 
 test("status and login: a QR login already running on the service is reported at once", async (t) => {
   const { dir } = await setup(t, { auth: "authenticating" });

@@ -15,9 +15,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
 
 /** Paths whose changes alter Claude's instructions or permissions, what runs at session start, or what gets installed. */
-const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md", "scripts/", "web/vite.config.mjs", "linejs.sh", "linejs.ps1", ".npmrc", "package.json", "package-lock.json"];
+const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md", "scripts/", "web/vite.config.mjs", "linejs.sh", "linejs.ps1", ".gitignore", ".npmrc", "package.json", "package-lock.json"];
 /** Code the service runs while signed in to LINE: not "sensitive" in the sense above, but it can read the login and talk to the network. */
-const RUNS_WITH_LOGIN = ["src/", "web/", "config.example.yaml"]; // the example becomes config.yaml in every new cloud session
+const RUNS_WITH_LOGIN = ["src/", "web/", "tsconfig.json", "tsconfig.web.json", "config.example.yaml"]; // the example becomes config.yaml in every new cloud session
 /** Paths whose changes reach Claude fully only in a new session (loaded once when the session starts). */
 const SESSION_LOADED = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md"];
 
@@ -94,7 +94,12 @@ if (command === "check") {
   };
   if (process.env.CLAUDE_CODE_REMOTE === "true") {
     // The running service still holds the old build; stop it so the hook reinstalls, rebuilds and starts the new one.
-    spawnSync(process.execPath, ["scripts/service.mjs", "stop"], { stdio: "ignore" });
+    const stopped = spawnSync(process.execPath, ["scripts/service.mjs", "stop"], { stdio: "ignore" });
+    if (stopped.status !== 0) {
+      // The hook would see it still running and skip the rebuild: the old version would keep running under a "success".
+      console.log(JSON.stringify({ ...result, restarted: false, note: "程式碼已更新，但舊服務停不下來，仍在跑舊版。告訴使用者：開新 session 會直接用新版（要重掃 QR）" }));
+      process.exit(1);
+    }
     const hook = spawnSync("sh", ["scripts/cloud-start.sh"], { encoding: "utf8" });
     result.hook = (hook.stdout || "").split("\n").filter(Boolean); // ends with the LINE sign-in state
   } else {

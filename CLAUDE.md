@@ -34,6 +34,7 @@
 1. **先看 hook 狀態**。使用者第一則訊息不論問什麼，先依 `[line-assistant]` 狀態判斷：
    - 已登入 → 直接處理使用者的要求。
    - 尚未登入 → 使用者要求的事不需要登入（例如 README〈安全自我檢查〉）就先做完；需要登入時告訴使用者要掃 QR，再走〈QR 登入〉。安全檢查要實際讀程式碼、跑指令後照實回報，不要引用 README 或本檔的說法代替查證。
+   - 「服務正在進行 QR 登入」或「無法取得 LINE 登入狀態」→ 約 3 分鐘後用 `node scripts/agent.mjs status` 再查；不要重新產生 QR，也不要說登入資料失效。
    - 「連不到 LINE」→ 使用者要求的事不需要登入（例如安全自我檢查）就先做完，再走下面的〈首次設定：網路〉；不要嘗試登入。
    - 沒有 `[line-assistant]` 輸出、`npm ci`／建置失敗、服務沒有回應 → 讀 `cloud-setup.log`／`linejs.log` 末段找原因。服務停了（agent.mjs 說連不上服務）→ 執行 `sh scripts/cloud-start.sh` 重新啟動；不要用 `./linejs.sh start`，它在前景執行會卡住。
 2. **首次設定：網路**（新使用者第一次開 session 通常會遇到）。用一般人聽得懂的話說明：目前的雲端環境不允許連到 LINE，要建一個新環境，約 1 分鐘、只要做一次。一次給一步，等使用者回報做完再給下一步：
@@ -54,4 +55,4 @@
 6. 主機閒置後恢復時 hook 會重新啟動服務，登入資料保留，不需重掃；但主機若已被回收換新，登入資料會不見，hook 會回報尚未登入，照〈QR 登入〉重來。
 7. **更新到新版**（使用者說「更新」「更新到最新版」之類）：已開的 session 不會自己更新。用 `scripts/update.mjs`，不要自己下 git 指令：
    - `node scripts/update.mjs check`：輸出 `upToDate: true` → 照 `note` 告訴使用者。否則用一般人聽得懂的話說明 `commits`，並逐一指出標了 `sensitive` 的檔案（會改變 Claude 的規則與權限、session 開始時執行的程式或安裝的套件）；有 `runsWithLogin` 的照 `note` 建議安全自我檢查。`fastForward: false` → 照 `note` 告訴使用者，不要 reset、rebase 或 force。出錯（例如有未提交的變更）→ 照錯誤訊息問使用者。
-   - 使用者確認後：`node scripts/update.mjs apply <check 給的 commit>`，Bash 的 timeout 設 600000（重新安裝與建置可能超過預設的 2 分鐘）。它只快轉到那個 commit、不 push，雲端會自己重跑 hook 重新安裝、建置、啟動，並回報 `hook` 輸出（最後一行是 LINE 是否已登入）。照實轉告；`newSessionAdvised: true` 時照 `note` 做。
+   - 使用者確認後：`node scripts/update.mjs apply <check 給的 commit>`，Bash 的 timeout 設 600000（重新安裝與建置可能超過預設的 2 分鐘）。它只快轉到那個 commit、不 push，雲端會自己重跑 hook 重新安裝、建置、啟動，並回報 `hook` 輸出（最後一行是 LINE 是否已登入）。照實轉告；`newSessionAdvised: true` 或 `restarted: false` 時照 `note` 做。

@@ -60,6 +60,8 @@ test("update check: lists commits and flags what changes Claude's rules, permiss
     await writeFile(join(upstream, "src/main.ts"), "// v2\n");
     await writeFile(join(upstream, "README.md"), "v2\n");
     await writeFile(join(upstream, "config.example.yaml"), "server: {}\n");
+    await writeFile(join(upstream, ".gitignore"), "dist\n");
+    await writeFile(join(upstream, "tsconfig.json"), "{}\n");
     // A rename must not hide that the permission rules went away.
     await rename(join(upstream, ".claude/settings.json"), join(upstream, "harmless.json"));
   }, "v2");
@@ -74,6 +76,8 @@ test("update check: lists commits and flags what changes Claude's rules, permiss
   assert.deepEqual(flags["src/main.ts"], { runsWithLogin: true });
   assert.deepEqual(flags["README.md"], {});
   assert.deepEqual(flags["config.example.yaml"], { runsWithLogin: true });
+  assert.deepEqual(flags[".gitignore"], { sensitive: true });
+  assert.deepEqual(flags["tsconfig.json"], { runsWithLogin: true });
   assert.ok("harmless.json" in flags);
 });
 
