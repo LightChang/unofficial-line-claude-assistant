@@ -34,6 +34,8 @@ Unofficial LINE Claude Assistant の設定を手伝ってください。確定�
 5. Environment variables は空のまま「Add environment」を押す。
 ```
 
+終わったら claude.ai/code で、環境に `line-assistant`、リポジトリに fork を選んで新しい session を開き、「LINE を設定して」と送って手順 4 に進みます。
+
 詳細、注意事項、上級者向け設定は [docs/cloud.md](docs/cloud.md)（繁體中文）を参照してください。
 
 ## セキュリティの自己チェック（ログイン前に一度推奨）
@@ -67,7 +69,7 @@ Node.js **≥ 22** と npm が必要です。
 ```sh
 git clone https://github.com/<あなたのアカウント>/unofficial-line-claude-assistant.git
 cd unofficial-line-claude-assistant
-./linejs.sh start        # Windows：.\linejs.ps1 start。必要に応じて自動でインストール・ビルドします
+./linejs.sh start        # Windows：.\linejs.ps1 start。フォアグラウンドで動くので、下のコマンドは別のターミナルで。必要に応じて自動でインストール・ビルドします
 ```
 
 `http://127.0.0.1:3789` を開き、「產生登入 QR code」（ログイン用 QR コードを生成）を押して、スマートフォンの LINE で読み取り、画面の PIN を入力します。

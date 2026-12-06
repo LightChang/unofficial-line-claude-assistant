@@ -9,7 +9,7 @@
 最省事的做法：fork 之後直接開 session，Claude 會帶你做完。三種方式擇一：
 
 - **讓 Claude 帶**：fork 後到 claude.ai/code 開新 session、存放庫選你的 fork，傳「幫我設定 LINE」。預設環境允許 npm，安裝會成功；但連不到 LINE，Claude 會偵測到並一步步帶你建立下面的環境。
-- **Claude in Chrome 自動設定**：把 [README](../README.md#用-claude-code-雲端使用) 裡的設定指令貼給擴充功能。
+- **Claude in Chrome 自動設定**：把 [README](../README.md#用-claude-code-雲端使用) 裡的設定指令貼給擴充功能；做完後開新 session，環境選 `line-assistant`。
 - **自己設定**：照下面三步。
 
 ### 1. Fork 這個 repo
@@ -64,13 +64,20 @@
 
 ## 進階：不想每次掃 QR
 
-如果你也在自己的電腦上跑過這個服務 並登入，可以把登入資料放進雲端環境變數，新 session 就會自動登入：
+如果你也在自己的電腦上跑過這個服務並登入，可以把登入資料放進雲端環境變數，新 session 就會自動登入：
+
+在專案資料夾裡執行：
 
 ```sh
+cd unofficial-line-claude-assistant
 base64 -i session.json | pbcopy    # macOS；Linux 用 base64 -w0 session.json
 ```
 
-在雲端環境的 **Environment variables** 加一行 `LINE_SESSION_B64=<貼上的值>`。
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("session.json")) | Set-Clipboard   # Windows
+```
+
+在 claude.ai/code 的環境選單，把滑鼠移到你的環境上按齒輪圖示開啟設定，在 **環境變數**（Environment variables）加一行 `LINE_SESSION_B64=<貼上的值>`，按 **儲存變更**。
 
 代價：
 
@@ -83,7 +90,7 @@ base64 -i session.json | pbcopy    # macOS；Linux 用 base64 -w0 session.json
 ## 疑難排解
 
 - 安裝與還原紀錄：`cloud-setup.log`；服務日誌：`linejs.log`。可以請 Claude 讀這兩個檔。
-- 一直登不進去：先確認環境的 Allowed domains 有上面 4 個 LINE 網域。
+- 一直登不進去：先確認環境的 **允許的網域**（Allowed domains）有上面 4 個 LINE 網域。
 - 雲端只能經 Anthropic 的代理連外；服務偵測到 `HTTPS_PROXY`／`HTTP_PROXY` 時，LINE 連線與服務自己的請求都會經代理（`src/net/proxy.ts`）。
 
 ## 運作方式

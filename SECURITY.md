@@ -137,7 +137,7 @@ approval, and a regression against any of them is treated as a vulnerability.
 
 | Rule | Enforcement |
 |---|---|
-| The QR URL and PIN are sent **only** to the connection that sent `auth:start`, once. They are never broadcast, replayed on reconnect, logged, or written to disk. `auth:state` carries no secret. | `src/ws/hub.ts`, `src/line/login.ts` |
+| The QR URL and PIN are sent **only** to the connection that sent `auth:start`, once. They are never broadcast, replayed on reconnect, logged, or written to disk by the service. `auth:state` carries no secret. Exception, by design: `scripts/agent.mjs login` (used by Claude) writes the QR as an image (mode `0600`) to the path it is given and prints the PIN, so both reach the Claude conversation; `CLAUDE.md` has Claude delete the image after login. | `src/ws/hub.ts`, `src/line/login.ts` |
 | `session.json` is created with mode `0600` using `O_EXCL \| O_NOFOLLOW`, re-tightened to `0600` if it exists, must be a regular file owned by the current user, and is rejected if it is a symlink or corrupt (it is never overwritten in that case). | `src/line/session.ts` |
 | Session writes are serialized and atomic (temporary file `0600`, fsync, rename). A write failure is surfaced and is not silently swallowed. | `src/line/session.ts` |
 | `session.json` and `config.yaml` are git-ignored. The process runs with `umask 077`. | `.gitignore`, `src/main.ts` |

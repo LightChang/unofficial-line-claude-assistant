@@ -34,6 +34,8 @@ Please set up Unofficial LINE Claude Assistant for me, and tell me before each c
 5. Leave environment variables empty and click "Add environment".
 ```
 
+Then start a new session on claude.ai/code with the `line-assistant` environment and your fork, send "Set up LINE for me", and continue with step 4.
+
 Details, caveats, and advanced settings: [docs/cloud.md](docs/cloud.md) (Traditional Chinese).
 
 ## Security self-check (recommended before logging in)
@@ -67,7 +69,7 @@ Requires Node.js **≥ 22** and npm.
 ```sh
 git clone https://github.com/<your-account>/unofficial-line-claude-assistant.git
 cd unofficial-line-claude-assistant
-./linejs.sh start        # Windows: .\linejs.ps1 start; installs and builds automatically when needed
+./linejs.sh start        # Windows: .\linejs.ps1 start; runs in the foreground, so use another terminal for the commands below; installs and builds automatically when needed
 ```
 
 Open `http://127.0.0.1:3789`, click 「產生登入 QR code」 (Generate login QR code), scan it with LINE on your phone, and enter the PIN shown on the page.

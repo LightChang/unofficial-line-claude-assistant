@@ -95,7 +95,7 @@ async function main(): Promise<void> {
     console.warn("警告：監聽位址不是本機迴路。能連到此位址的人都能開啟網頁並操作已登入的 LINE 帳號，請確認網路環境可信。");
   }
   if (config.api.enabled) console.info(`機器人 API：ws://${config.server.host}:${config.server.port}/api/ws（Token 以 npm run cli -- token 產生）`);
-  console.info("請使用次要帳號；QR 與 PIN 僅於網頁顯示。");
+  console.info("請使用次要帳號；QR 與 PIN 只送給發起登入的那個連線（網頁、CLI 或 scripts/agent.mjs）。");
   void login.restore();
   let stopping = false;
   const stop = async () => {

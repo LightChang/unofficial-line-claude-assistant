@@ -34,6 +34,8 @@
 5. 環境變數不要填，按「新增環境」。
 ```
 
+做完後到 claude.ai/code 開新 session，環境選 `line-assistant`、存放庫選你的 fork，傳「幫我設定 LINE」，接著做第 4 步。
+
 詳細說明、注意事項與進階設定見 [docs/cloud.md](docs/cloud.md)。
 
 ## 安全自我檢查（建議登入前做一次）
@@ -67,7 +69,7 @@
 ```sh
 git clone https://github.com/<你的帳號>/unofficial-line-claude-assistant.git
 cd unofficial-line-claude-assistant
-./linejs.sh start        # Windows：.\linejs.ps1 start；缺依賴或尚未建置時會自動補齊
+./linejs.sh start        # Windows：.\linejs.ps1 start；前景執行，下面的指令請另開終端機；缺依賴或尚未建置時會自動補齊
 ```
 
 開啟 `http://127.0.0.1:3789`，按「產生登入 QR code」，用手機 LINE 掃描並輸入畫面上的 PIN。

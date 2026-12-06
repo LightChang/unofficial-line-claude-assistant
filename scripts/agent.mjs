@@ -6,6 +6,7 @@
 //   node scripts/agent.mjs chats [關鍵字]              列出聊天室（id、種類、未讀、名稱），依最近活動排序
 //   node scripts/agent.mjs history <chatId> [筆數]     讀最近的訊息（預設 20、最多 100），舊到新
 //   node scripts/agent.mjs send <chatId> <文字> [--reply <messageId>]   發送文字訊息
+//   node scripts/agent.mjs send <chatId> --stdin [--reply <messageId>]  文字從標準輸入讀（原樣送出，只去掉結尾一個換行）
 //   node scripts/agent.mjs watch                       持續輸出別人傳來的新訊息，一則一行（Ctrl+C 結束）
 //   node scripts/agent.mjs status                      LINE 是否已登入、帳號名稱、聊天室數
 //   node scripts/agent.mjs login <qr.png>              QR 登入：把 QR code 存成圖片（給手機掃），有 PIN 時印出，登入完成後結束
@@ -15,6 +16,9 @@ import { request } from "node:http";
 import { WebSocket } from "ws";
 import QRCode from "qrcode";
 import { loadConfig } from "../dist/config.js";
+
+// The QR image is a login credential while it is valid: keep every file this script writes private.
+process.umask(0o077);
 
 const WAIT_MS = 15_000;
 const WILDCARD = { "0.0.0.0": "127.0.0.1", "::": "::1" };
@@ -102,7 +106,7 @@ let sequence = 0;
 const requestId = () => `agent-${process.pid}-${++sequence}`;
 
 /** One line per message: what a reader needs to understand and answer it. */
-function messageLine(message, channelName) {
+function messageLine(message, channelName, me) {
   return {
     chatId: message.channelId,
     chat: channelName,
@@ -113,9 +117,16 @@ function messageLine(message, channelName) {
     ...(message.text !== undefined ? { text: message.text } : { type: message.contentType }),
     ...(message.replyTo ? { replyTo: message.replyTo } : {}),
     ...(message.mentions?.length ? { mentions: message.mentions.length } : {}),
+    ...(me && message.mentions?.some((mention) => mention.userId === me) ? { mentionsMe: true } : {}),
     ...(message.unsent ? { unsent: true } : {}),
     ...(message.decryptFailed ? { decryptFailed: true } : {}),
   };
+}
+
+async function readStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 function nameOf(state, chatId) {
@@ -181,14 +192,15 @@ try {
     connection.send({ type: "history:fetch", requestId: id, chatId, limit });
     const page = await waiting;
     const name = nameOf(state, chatId);
-    for (const message of page.messages) console.log(JSON.stringify(messageLine(message, name)));
+    for (const message of page.messages) console.log(JSON.stringify(messageLine(message, name, state.profile?.userId)));
   } else if (command === "send") {
     const replyIndex = args.indexOf("--reply");
     const replyTo = replyIndex >= 0 ? args[replyIndex + 1] : undefined;
     const rest = replyIndex >= 0 ? [...args.slice(0, replyIndex), ...args.slice(replyIndex + 2)] : args;
     const [chatId, ...words] = rest;
     requireChat(state, chatId);
-    const text = words.join(" ");
+    // --stdin keeps the text away from the shell: no expansion of $(…), backticks or quotes in a draft.
+    const text = words.length === 1 && words[0] === "--stdin" ? (await readStdin()).replace(/\r?\n$/, "") : words.join(" ");
     if (!text.trim()) fail("缺少要發送的文字。");
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
@@ -204,7 +216,7 @@ try {
       const { message } = frame;
       // Own messages (sent here, on the phone or by a bot) are not news.
       if (message.senderId === me) return;
-      console.log(JSON.stringify(messageLine(message, nameOf(state, message.channelId))));
+      console.log(JSON.stringify(messageLine(message, nameOf(state, message.channelId), me)));
     });
     await new Promise(() => {});
   }

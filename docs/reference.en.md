@@ -48,7 +48,7 @@ Open `http://127.0.0.1:3789`. If `session.json` can be reused, you enter the cha
 - **Message search and retention**: searches currently retained messages, newest first. Counts and matches are complete, but only visible rows plus overscan have DOM. Arrow keys, Home/End and Enter/Space navigate results. The frontend retains at most 500 messages per chat and 10,000 overall, evicting least-recently-used non-current chats when needed; the UI shows limits, retained counts and evictions. A contiguous history window moves upward so older messages remain reachable. 「最新訊息」 (Latest), or leaving a historical window and reopening the chat, fetches the latest page. Reply jumps and mention candidates cover retained messages only. Search neither fetches history nor sends read receipts; ordinary chats acknowledge only while the page is visible, at the bottom of the latest window with the newest message visible.
 - **History retry and reaction updates**: the first failed history load offers a retry button. Reaction updates replace only the reaction chips without recreating images, videos, or voice messages.
 - **Logout cleanup**: clears search, chat contents, profile information, the image viewer, dialogs, and the account's desktop notifications, while preserving notification preferences.
-- **Disconnection overlay and heartbeat**: if the WebSocket connection to the local service is interrupted, 「與伺服器斷線」 (Disconnected from the server) covers the entire screen. It disappears automatically on reconnection, and messages are resynchronized (the complete snapshot is sent in batches per chat and merged for rendering). The page sends a `ping` every 30 seconds and gives up on the connection (and reconnects) if no `pong` arrives within 10 seconds; when the page returns to the foreground it probes at once and skips any reconnect backoff (browsers throttle timers in background tabs). The server additionally checks with WebSocket protocol-level Pings every 30 seconds and closes connections that miss two rounds. Disconnects are recorded: the browser console prints `LINE.js 連線中斷` (time, close code/reason or 「no pong」, seconds connected, foreground/background, online state) and the service log prints `WS_CLOSED page|bot code=… after=…s` (`heartbeat-timeout` for heartbeat failures), without headers, cookies or Tokens.
+- **Disconnection overlay and heartbeat**: if the WebSocket connection to the local service is interrupted, 「與伺服器斷線」 (Disconnected from the server) covers the entire screen. It disappears automatically on reconnection, and messages are resynchronized (the complete snapshot is sent in batches per chat and merged for rendering). The page sends a `ping` every 30 seconds and gives up on the connection (and reconnects) if no `pong` arrives within 10 seconds; when the page returns to the foreground it probes at once and skips any reconnect backoff (browsers throttle timers in background tabs). The server additionally checks with WebSocket protocol-level Pings every 30 seconds and closes connections that miss two rounds. Disconnects are recorded: the browser console prints `LINE Assistant 連線中斷` (time, close code/reason or 「no pong」, seconds connected, foreground/background, online state) and the service log prints `WS_CLOSED page|bot code=… after=…s` (`heartbeat-timeout` for heartbeat failures), without headers, cookies or Tokens.
 - **Keyboard**: in the chat list, ↑/↓ move between rows, Home/End jump to the ends, and Enter or Space opens a chat; ↓ in the search box above the list moves into it, and ↑ on the first row returns to the search box. Ctrl/⌘+K opens message search (the browser's own Ctrl/⌘+F is untouched).
 - **Mobile layout**: at window widths ≤ 720px, the chat and friends lists move into a left drawer, opened with the 「☰」 hamburger button at the top left of the conversation header (click the backdrop or press Esc to close; selecting a chat closes it automatically). The drawer opens by default if no chat is selected. The desktop layout is unchanged.
 
@@ -210,10 +210,10 @@ Log in, log out, and replace Tokens without opening the web interface. The CLI *
 **Prerequisites**: run `npm start` first, and have already run `npm run build` (the CLI runs the built `dist/` output).
 
 ```sh
-npm run cli -- login     # 登入
-npm run cli -- logout    # 登出
-npm run cli -- token     # 重新產生機器人 API Token（加 --revoke 則撤銷）  (regenerate the bot API Token; add --revoke to revoke it)
-npm run cli              # 不帶指令：顯示用法
+npm run cli -- login     # log in
+npm run cli -- logout    # log out
+npm run cli -- token     # regenerate the bot API Token (add --revoke to revoke it)
+npm run cli              # no command: show usage
 ```
 
 > Do not omit the `--` after `npm run cli`; otherwise npm consumes the following arguments.
@@ -245,7 +245,7 @@ npm run cli              # 不帶指令：顯示用法
 - The new Token is **printed alone to standard output**; all other messages (instructions, warnings) go to standard error, so it can be assigned directly to a variable. The same Token is also written to `api.token` in `config.yaml`:
 
   ```sh
-  LINEJS_TOKEN=$(npm run -s cli -- token --yes)   # -s 讓 npm 不印自己的標頭，輸出才乾淨
+  LINEJS_TOKEN=$(npm run -s cli -- token --yes)   # -s keeps npm from printing its own header, so the output is clean
   ```
 - `token --revoke`: revokes the current Token without issuing a new one. It first confirms (「撤銷後機器人會被中斷連線，且在重新產生前無法再連線。確定撤銷？」: Revoking disconnects bots, and they cannot reconnect until a new Token is generated. Revoke?), then immediately disconnects all bots and removes `api.token` from `config.yaml`. With no Token it prints 「目前沒有 Token，不需撤銷。」 (There is no Token; nothing to revoke.) and exits 0.
 - Only ordinary `/ws` connections that hold the browser cookie (that is, the local CLI) can generate or revoke Tokens; bot connections cannot replace their own Token. The Token is sent only to the requesting connection.
@@ -272,18 +272,18 @@ npm run cli              # 不帶指令：顯示用法
 The root-level `linejs.sh` and `linejs.ps1` provide equivalent functionality, grouping common operations into the same commands: `linejs.sh` (macOS/Linux, POSIX `sh`) and `linejs.ps1` (Windows PowerShell 5.1/PowerShell 7). You can invoke them from any directory; they first switch to the project root.
 
 ```sh
-./linejs.sh start            # 啟動服務（前景執行，Ctrl+C 停止）
-./linejs.sh stop             # 停止正在執行的服務
-./linejs.sh restart          # 停止後重新啟動（沒在執行時等同 start）
-./linejs.sh login            # 登入：在終端機顯示 QR code
-./linejs.sh logout           # 登出並清除本機登入資料
-./linejs.sh token            # 重設機器人 API Token（寫入 config.yaml）
-./linejs.sh help             # 顯示用法
+./linejs.sh start            # start the service (foreground; Ctrl+C stops it)
+./linejs.sh stop             # stop the running service
+./linejs.sh restart          # stop, then start again (same as start when not running)
+./linejs.sh login            # log in: show a QR code in the terminal
+./linejs.sh logout           # log out and delete local login data
+./linejs.sh token            # reset the bot API Token (written to config.yaml)
+./linejs.sh help             # show usage
 ```
 
 ```powershell
-.\linejs.ps1 start           # 其餘指令相同：stop／restart／login／logout／token／help
-# 若系統禁止執行腳本：powershell -ExecutionPolicy Bypass -File .\linejs.ps1 start
+.\linejs.ps1 start           # the other commands are the same: stop/restart/login/logout/token/help
+# if script execution is blocked: powershell -ExecutionPolicy Bypass -File .\linejs.ps1 start
 ```
 
 | Command | Actual execution | Description |
@@ -291,11 +291,11 @@ The root-level `linejs.sh` and `linejs.ps1` provide equivalent functionality, gr
 | `start` | `node dist/main.js` | Accepts no arguments. If `node_modules` does not match `package-lock.json` (missing packages or wrong versions, e.g. after an interrupted install or a lockfile change), runs `npm ci --include=dev` and then `npm run build`; if build output (`dist/main.js`, `dist/web/index.html`) is missing, or the sources (`src/`, `web/`, `package.json`, `package-lock.json`, `tsconfig.json`) are newer than it (e.g. after a plain `git pull` of code changes), runs `npm run build`. When both are up to date, starts directly without either step. Runs in the foreground; Ctrl+C stops it. Refuses to start if the service is already running and suggests `restart`. |
 | `stop` | `node scripts/service.mjs stop` | Accepts no arguments. Finds the service through `linejs.pid` and sends a termination signal (`SIGTERM`; the service closes its LINE connection and finishes writing `session.json` before exiting), waiting at most 20 seconds. Reports success even if it is not running. |
 | `restart` | `stop` then `start` | Accepts no arguments. Stops the running service first (skips if not running), then starts in the foreground, taking over this terminal; the service in the original terminal exits. |
-| `login`／`logout`／`token` | `node scripts/cli.mjs <指令> …` | Equivalent to `npm run cli -- <指令>` (<command>), forwarding options such as `--yes` unchanged. **The service must already be running** (run `start` in another terminal). See [Terminal interface (CLI)](#terminal-interface-cli) for details and exit codes. If dependencies or the build are out of date, it does not reinstall or rebuild underneath the running service; it asks you to `restart` first. |
+| `login`／`logout`／`token` | `node scripts/cli.mjs <command> …` | Equivalent to `npm run cli -- <command>`, forwarding options such as `--yes` unchanged. **The service must already be running** (run `start` in another terminal). See [Terminal interface (CLI)](#terminal-interface-cli) for details and exit codes. If dependencies or the build are out of date, it does not reinstall or rebuild underneath the running service; it asks you to `restart` first. |
 
 - The scripts first check for Node.js ≥ 22 and npm, aborting with a clear message if requirements are not met; exit codes are passed through unchanged (unknown commands return 2).
 - **How `stop`/`restart` find the service**: on startup, the service writes its PID to `linejs.pid` in the project root (permissions 600, excluded from version control), removing it on normal exit. The scripts terminate only a process “pointed to by `linejs.pid` **whose command line is actually this project's `dist/main.js`**.” If the PID file is stale (a crashed service left it behind, or another program reused the PID), only the file is cleared; that process is not touched.
-- This mechanism applies from the version that introduced `linejs.pid`: after updating for the first time, stop the old service manually (Ctrl+C). Only services subsequently launched with `start` can be found by `stop`/`restart`. Windows has no signal mechanism, so `stop` terminates the process directly (`session.json` writes are atomic and never leave a partially written file).
+- Windows has no signal mechanism, so `stop` terminates the process directly (`session.json` writes are atomic and never leave a partially written file).
 - If `stop` cannot observe the service exiting within 20 seconds, it reports failure with the PID. Inspect it and terminate it manually; the script does not force-kill it.
 - Like `npm run cli -- token`, `token` prints only the new Token to standard output, so you can capture it directly: `LINEJS_TOKEN=$(./linejs.sh token --yes)` (PowerShell: `$env:LINEJS_TOKEN = .\linejs.ps1 token --yes`). The scripts call `node` directly rather than through `npm run`, so npm headers do not contaminate the output.
 - The scripts are only shortcuts for the commands above, with no additional privileges; handling of `session.json` and `config.yaml` is unchanged.

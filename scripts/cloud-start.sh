@@ -7,6 +7,8 @@
 # （同一台 VM 閒置後恢復，或在雲端重新掃碼過），因為服務會把 LINE 輪換後的新 token 寫回這個檔。
 # 標準輸出會成為 Claude 的上下文（上限 10,000 字）；每一步的判斷附時間追加到 cloud-setup.log（不含憑證內容）。
 set -u
+# Logs, the restored session.json and anything else written here stay private to this user.
+umask 077
 
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/..}" || exit 0
@@ -46,6 +48,14 @@ if ! running >/dev/null; then
   fi
 fi
 
+# The address the service listens on, from config.yaml (a wildcard bind is reached on loopback).
+addr=$(node --input-type=module -e '
+  const { loadConfig } = await import("./dist/config.js");
+  const { host, port } = (await loadConfig()).server;
+  const h = ["0.0.0.0", "::", ""].includes(host) ? "127.0.0.1" : host;
+  console.log(`${h.includes(":") ? `[${h}]` : h}:${port}`);' 2>/dev/null) || addr=127.0.0.1:3789
+[ -n "$addr" ] || addr=127.0.0.1:3789
+
 # Tolerate a value pasted together with its own name ("LINE_SESSION_B64=…") and stray whitespace.
 session_b64=$(printf '%s' "$session_b64_raw" | tr -d ' \t\r\n')
 session_b64=${session_b64#LINE_SESSION_B64=}
@@ -53,14 +63,19 @@ session_b64=${session_b64#LINE_SESSION_B64=}
 if has_token; then
   log "session.json has a token; keeping it"
 elif [ -z "$session_b64" ]; then
-  say "沒有 LINE_SESSION_B64，也沒有可用的 session.json。"
+  log "no LINE_SESSION_B64 and no usable session.json; QR login will be needed"
 else
   if pid=$(running); then
     log "service ${pid} runs without a token; stopping it to restore"
     node scripts/service.mjs stop >>"$SETUP_LOG" 2>&1
+    if running >/dev/null; then
+      say "舊服務沒有停止，略過還原登入資料，避免被它寫回的檔案覆蓋。詳情：${SETUP_LOG}"
+      session_b64=""
+    fi
   fi
-  umask 077
-  if printf '%s' "$session_b64" | base64 -d > session.json.restore 2>/dev/null \
+  if [ -z "$session_b64" ]; then
+    :
+  elif printf '%s' "$session_b64" | base64 -d > session.json.restore 2>/dev/null \
     && node -e 'const d=JSON.parse(require("fs").readFileSync("session.json.restore","utf8")); process.exit(typeof d.userAuthToken==="string" && d.userAuthToken ? 0 : 1)' 2>/dev/null; then
     mv session.json.restore session.json
     chmod 600 session.json
@@ -77,18 +92,18 @@ else
   # Background processes do not survive the VM pausing; this hook starts the service again on resume.
   nohup node dist/main.js >>"$LOG" 2>&1 &
   log "started service pid=$!"
-  if ! curl -s -o /dev/null --noproxy '*' --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:3789/; then
+  if ! curl -s -o /dev/null --noproxy '*' --retry 30 --retry-delay 1 --retry-connrefused "http://${addr}/"; then
     say "服務沒有回應。詳情：tail -50 ${LOG}"
     exit 0
   fi
-  say "服務已啟動：http://127.0.0.1:3789（日誌：${LOG}）"
+  say "服務已啟動：http://${addr}（日誌：${LOG}）"
 fi
 
 # Can this environment reach LINE at all? Any HTTP answer from LINE counts; a blocked domain makes the
 # egress proxy refuse the CONNECT, so curl fails. A new environment allows package managers but not LINE.
 if ! curl -s -o /dev/null --max-time 10 https://legy.line-apps.com/; then
   say "連不到 LINE（legy.line-apps.com）：這個雲端環境的網路設定沒有允許 LINE 網域，無法登入。"
-  say "請依 CLAUDE.md〈首次設定：網路〉一步步帶使用者把 LINE 網域加進環境的 Allowed domains，再開新 session。"
+  say "請依 CLAUDE.md〈首次設定：網路〉帶使用者建立允許 LINE 網域的新環境，再開新 session。"
   exit 0
 fi
 

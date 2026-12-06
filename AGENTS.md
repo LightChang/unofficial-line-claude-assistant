@@ -13,7 +13,7 @@
 
 ## 結構對應
 
-以下為定案結構；目前已建立設定、session、LineProvider、同埠 HTTP（靜態頁、`/media`、圖片與影片上傳）、WS hub（登入、登出、頻道、即時與歷史訊息、發送、已讀）、訊息快取與聊天網頁（大頭照、貼圖、LINE 表情貼（收到的，經 `/media/emoji-*` 代取靜態圖）、收到的圖片／GIF／影片／語音內嵌顯示、記事本通知小卡、輸入框、自製確認對話框）。
+各目錄職責如下；已實作設定、session、LineProvider、同埠 HTTP（靜態頁、`/media`、圖片與影片上傳）、WS hub（登入、登出、頻道、即時與歷史訊息、發送、已讀）、訊息快取與聊天網頁（大頭照、貼圖、LINE 表情貼（收到的，經 `/media/emoji-*` 代取靜態圖）、收到的圖片／GIF／影片／語音內嵌顯示、記事本通知小卡、輸入框、自製確認對話框）。
 
 | 路徑 | 職責 |
 |---|---|
@@ -22,9 +22,13 @@
 | `src/http/` | 同埠 HTTP、靜態網頁、媒體上傳（圖片／影片）與媒體位元組 |
 | `src/model/` | Channel／Message／Media DTO、正規化、去重與記憶體快取 |
 | `src/cli.ts` / `scripts/cli.mjs` | `npm run cli -- login｜logout｜token`：經正在執行的服務（同一個 WS）登入（終端機 QR）、登出、重新產生機器人 Token；不直接讀寫 session |
-| `linejs.sh` / `linejs.ps1` | 根目錄管理腳本（POSIX sh／PowerShell，功能相同）：`start｜stop｜restart｜login｜logout｜token｜help`；只是 `node dist/main.js`、`scripts/service.mjs`（依 `linejs.pid` 停止服務，只終止命令列為本專案 `dist/main.js` 的程序）、`scripts/update.mjs`、`scripts/cli.mjs` 的捷徑，不得加入額外權限或繞過 CLI／服務的檢查。`linejs.ps1` 必須保留 UTF-8 BOM 與主控台 UTF-8 設定（Windows PowerShell 5.1 否則中文亂碼），兩支腳本的指令與行為要同步修改 |
+| `linejs.sh` / `linejs.ps1` | 根目錄管理腳本（POSIX sh／PowerShell，功能相同）：`start｜stop｜restart｜login｜logout｜token｜help`；只是 `node dist/main.js`、`scripts/service.mjs`（依 `linejs.pid` 停止服務，只終止命令列為本專案 `dist/main.js` 的程序）、`scripts/cli.mjs` 的捷徑，不得加入額外權限或繞過 CLI／服務的檢查。`linejs.ps1` 必須保留 UTF-8 BOM 與主控台 UTF-8 設定（Windows PowerShell 5.1 否則中文亂碼），兩支腳本的指令與行為要同步修改 |
 | `src/http/apiToken.ts` | 機器人 Token：明文存於 `config.yaml` 的 `api.token`（CLI 產生／撤銷時只改寫該鍵並設 0600，舊 `api-token.json` 啟動時刪除） |
 | `src/cli.ts`（`token`／`token --revoke`） | 機器人 Token 的唯一產生／撤銷入口（網頁不提供 API 視窗，前端不得再加入 Token 管理 UI） |
+| `scripts/agent.mjs` | 給 Claude 用的命令列介面（`status｜chats｜history｜send｜watch｜login`，一行一筆 JSON）；經正在執行的服務的 WS 操作，不直接讀寫 session |
+| `.claude/settings.json` / `scripts/cloud-start.sh` | Claude Code 雲端 session 的 SessionStart hook：只在 `CLAUDE_CODE_REMOTE=true` 時安裝、建置、還原登入（`LINE_SESSION_B64`）、啟動服務並探測能否連到 LINE；本機什麼都不做 |
+| `src/net/proxy.ts` | 偵測到 `HTTPS_PROXY`／`HTTP_PROXY` 時讓 LINE 連線與服務自己的請求經代理（雲端出口代理） |
+| `docs/` | 雲端使用說明（`cloud.md`）與三語技術參考（`reference*.md`） |
 | `SECURITY.md` / `.github/SECURITY.md` | 安全政策（英文）／GitHub 偵測用指標檔 |
 | `web/` | 繁體中文登入畫面、頻道列表、訊息、歷史、文字／圖片／貼圖輸入 |
 | `dist/` / `dist/web/` | 後端／前端建置輸出，不提交 |
@@ -57,7 +61,7 @@ npm run cli -- login|logout|token
 ## 安全性架構（硬規則）
 
 1. 監聽位址以 `config.yaml` 為準（不強制 127.0.0.1，可設主機名稱、IPv4、IPv6），**預設值與範本維持 `127.0.0.1`，不得改成 `0.0.0.0`**。非本機迴路位址啟動時須印警告；網頁無帳號密碼，改 host 等於把已登入帳號開放給該網路。**不檢查 `Host` 標頭**（不論監聽位址，任何 IP／網域皆可連入；代價是不防 DNS rebinding），其餘 Origin／cookie／Token／`Sec-Fetch-Site: cross-site` 檢查不變。
-2. QR URL 與 PIN **一次性顯示、不入日誌、不落盤**。
+2. QR URL 與 PIN **一次性顯示、不入日誌、不落盤**。例外：`scripts/agent.mjs login` 依設計把 QR 存成指定路徑的圖片（權限 600）並印出 PIN，供 Claude 轉給使用者；登入後由 Claude 刪除圖片。
 3. `session.json` 含憑證與 E2EE key material：chmod **600**、列入 `.gitignore`、不入日誌、不分享。
 4. 網頁 WS 升級須 `Origin`（`http`／`https`，後者供 TLS 反向代理／自訂網域）的主機部分等於 `Host` 標頭並帶瀏覽器 cookie；其餘來源拒絕升級。
 5. 每連線頻率限制：`message:send` ≤ 5/秒（收回 `message:unsend` 共用此額度，且只接受伺服器已顯示、本帳號所發的訊息，機器人不可用；回應 `message:react` 也共用此額度，只接受伺服器已顯示、未收回的訊息，機器人不可用；社群管理員刪除他人訊息 `chat:message:delete` 亦共用，見第 14 條）；`POST /media/upload` 圖片 ≤ 10MB/檔、影片 ≤ 50MB/檔（`limits.uploadVideoMaxBytes`）、≤ 5 次/分鐘；機器人 `POST /api/media/upload` 另有所有機器人共用的 ≤ 5 次/分鐘額度（`limits.uploadsPerMinute`），聲音檔／PDF／文字檔 ≤ 50MB/檔（`limits.uploadFileMaxBytes`）；frame ≤ 256KB。
@@ -73,7 +77,7 @@ npm run cli -- login|logout|token
 
 記事本排查日誌：可能是記事本的即時訊息記 `LINE 記事本通知：…`（`contentType`、`serviceType`、`locKey`、`postEndUrl`、metadata 欄位名稱、摘要長度、是否辨識），hub 記略過原因、推送長度與 `NOTE_FETCH_FAILED` 原因（只限本服務代碼加 LINE 狀態碼與 80 字內 JSON 引號訊息，其他錯誤只記類別名稱）；未處理的 LINE operation 與社群事件只記類型，不記參數。記事本內文與摘要文字一律不入日誌。
 
-社群加入大頭照：`profileImageObsHash` 為空不代表沒有照片（上傳頭像實測）。`chat:member-joined.member.pictureUrl` 有有效 hash 時沿用 hash 網址，否則以通過 `SQUARE_MEMBER_MID` 驗證的 ID 組成固定 `https://obs.line-scdn.net/r/g2/member/<memberId>` 路徑；已實際讀取回報成員的圖片。`pictureId` 可缺省，外掛應使用 `pictureUrl`；不為加入通知額外呼叫 `getSquareMember`，移除先前補查與臨時照片診斷。一般訊息的成員資料查詢不變。
+社群加入大頭照：`profileImageObsHash` 為空不代表沒有照片（上傳頭像實測）。`chat:member-joined.member.pictureUrl` 有有效 hash 時沿用 hash 網址，否則以通過 `SQUARE_MEMBER_MID` 驗證的 ID 組成固定 `https://obs.line-scdn.net/r/g2/member/<memberId>` 路徑；已實際讀取回報成員的圖片。`pictureId` 可缺省，外掛應使用 `pictureUrl`；不為加入通知額外呼叫 `getSquareMember`。一般訊息的成員資料查詢不變。
 
 社群記事本（實測）：社群張貼記事本不會產生聊天訊息，LINE 只在全帳號社群推播送 `NOTIFIED_UPDATE_SQUARE_NOTE_STATUS`（社群 ID、篇數、最新建立時間，沒有貼文 ID）。adapter 只在最新建立時間晚於登入或上次處理時間、且 `api.chats` 內有屬於該社群的聊天室（`getSquareChat` 查一次後記住）時，以 `base.timeline.listPost` 讀列表找新貼文（每次最多 5 篇、每篇只報一次、每社群同時一個檢查），再以 `getPost` 取全文，經 `onNotePosted` 由 hub 對該社群在 `api.chats` 內的每個聊天室推 `chat:note-posted`（沒有 `messageId`；列表讀不到時送不含 `postId` 的 `NOTE_FETCH_FAILED`）。刪除不推送，不得依篇數猜測內容。
 
