@@ -60,7 +60,7 @@
 
 1. 到你的 fork 的 GitHub 頁面。顯示落後（This branch is … commits behind）時，可以先按 **Compare** 看改了什麼，再按 **Sync fork** → **Update branch**。
 2. 之後新開的 session 會直接用新版，安裝與建置由 hook 自動完成。
-3. 已經開著的 session 不會自己更新：傳「更新到最新版」，Claude 會拉新版、列出改了什麼、重新建置並重啟服務。登入資料保留，不用重掃。
+3. 已經開著的 session 不會自己更新：傳「更新到最新版」，Claude 會拉新版、列出改了什麼、重新建置並重啟服務。登入資料保留，不用重掃；但若更新改了 Claude 的規則或權限，Claude 會建議開新 session 讓它完全生效（新 session 要重掃 QR）。
 4. 更新內容來自別人寫的程式。可以在更新後請 Claude 針對新的 commit 再做一次 README〈安全自我檢查〉。
 
 ## Claude 代操作的規則

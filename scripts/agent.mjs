@@ -239,7 +239,7 @@ try {
     if (!temps.some((dir) => real.startsWith(dir + sep))) fail(`草稿檔要放在暫存資料夾（${temps.join("、")}）底下。`);
     // In a shared /tmp another user could pre-create the file and read or swap the draft: only our own, unshared file counts.
     const info = statSync(real);
-    if (!info.isFile() || (process.getuid && info.uid !== process.getuid()) || (info.mode & 0o022)) fail("草稿檔必須是自己擁有、其他人不能寫入的一般檔案。");
+    if (!info.isFile() || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o022)) fail("草稿檔必須是自己擁有、其他人不能寫入的一般檔案。");
     try { text = readFileSync(real, "utf8").replace(/\r?\n$/, ""); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
     // Read once, then gone: a later send can never pick up this draft by mistake.
     try { unlinkSync(real); } catch {}
@@ -247,7 +247,11 @@ try {
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
     connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
-    const sent = await waiting;
+    let sent;
+    try { sent = await waiting; } catch (error) {
+      // The service keeps sending after we stop waiting, and LINE may have taken a message the service reports as failed.
+      fail(`${error.message} 訊息可能已經送出：先用 history ${chatId} 5 確認，不要直接重送。`);
+    }
     console.log(JSON.stringify({ sent: true, chatId, chat: nameOf(state, chatId), messageId: sent.messageId, ...(replyTo ? { replyTo } : {}), text }));
   } else if (command === "watch") {
     console.error(`監看中：${state.profile?.displayName ?? ""}（Ctrl+C 結束）`);
