@@ -9,3 +9,4 @@ session.json.*
 api-token.json
 api-token.json.*
 linejs.pid
+.claude/settings.local.json

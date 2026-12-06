@@ -16,6 +16,8 @@ process.chdir(root);
 
 /** Paths whose changes alter Claude's instructions or permissions, what runs at session start, or what gets installed. */
 const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md", "scripts/", "web/vite.config.mjs", "linejs.sh", "linejs.ps1", ".npmrc", "package.json", "package-lock.json"];
+/** Code the service runs while signed in to LINE: not "sensitive" in the sense above, but it can read the login and talk to the network. */
+const RUNS_WITH_LOGIN = ["src/", "web/"];
 /** Paths whose changes reach Claude fully only in a new session (loaded once when the session starts). */
 const SESSION_LOADED = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md"];
 
@@ -45,7 +47,7 @@ function requireClean() {
 }
 
 function changedFiles(from, to) {
-  return git("diff", "--name-only", `${from}..${to}`).split("\n").filter(Boolean);
+  return git("diff", "--name-only", "--no-renames", `${from}..${to}`).split("\n").filter(Boolean);
 }
 
 const [command, target] = process.argv.slice(2);
@@ -69,9 +71,9 @@ if (command === "check") {
     commit: remote.slice(0, 12),
     fastForward,
     commits,
-    files: files.map((path) => ({ path, ...(matches(path, SENSITIVE) ? { sensitive: true } : {}) })),
+    files: files.map((path) => ({ path, ...(matches(path, SENSITIVE) ? { sensitive: true } : matches(path, RUNS_WITH_LOGIN) ? { runsWithLogin: true } : {}) })),
     note: fastForward
-      ? `把 commits 與標了 sensitive 的檔案用一般人聽得懂的話告訴使用者；使用者確認後才執行 node scripts/update.mjs apply ${remote.slice(0, 12)}`
+      ? `把 commits 與標了 sensitive 的檔案用一般人聽得懂的話告訴使用者；標了 runsWithLogin 的是登入狀態下執行的服務程式，有的話建議更新後做一次 README〈安全自我檢查〉；使用者確認後才執行 node scripts/update.mjs apply ${remote.slice(0, 12)}`
       : "無法快轉（這個 session 有 fork 上沒有的 commit）：告訴使用者，不要 reset、rebase 或 force",
   }));
 } else if (command === "apply") {

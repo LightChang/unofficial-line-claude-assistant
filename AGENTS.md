@@ -62,7 +62,7 @@ npm run cli -- login|logout|token
 ## 安全性架構（硬規則）
 
 1. 監聽位址以 `config.yaml` 為準（不強制 127.0.0.1，可設主機名稱、IPv4、IPv6），**預設值與範本維持 `127.0.0.1`，不得改成 `0.0.0.0`**。非本機迴路位址啟動時須印警告；網頁無帳號密碼，改 host 等於把已登入帳號開放給該網路。**不檢查 `Host` 標頭**（不論監聽位址，任何 IP／網域皆可連入；代價是不防 DNS rebinding），其餘 Origin／cookie／Token／`Sec-Fetch-Site: cross-site` 檢查不變。
-2. QR URL 與 PIN **一次性顯示、不入日誌、不落盤**。例外：`scripts/agent.mjs login` 依設計把 QR 存成指定路徑的圖片（權限 600）並印出 PIN，供 Claude 轉給使用者；登入後由 Claude 刪除圖片。
+2. QR URL 與 PIN **一次性顯示、不入日誌、不落盤**。例外：`scripts/agent.mjs login` 依設計把 QR 存成指定路徑的圖片（權限 600）並印出 PIN，供 Claude 轉給使用者；agent.mjs 在登入結束、失敗或被中斷時自行刪除圖片。
 3. `session.json` 含憑證與 E2EE key material：chmod **600**、列入 `.gitignore`、不入日誌、不分享。
 4. 網頁 WS 升級須 `Origin`（`http`／`https`，後者供 TLS 反向代理／自訂網域）的主機部分等於 `Host` 標頭並帶瀏覽器 cookie；其餘來源拒絕升級。
 5. 每連線頻率限制：`message:send` ≤ 5/秒（收回 `message:unsend` 共用此額度，且只接受伺服器已顯示、本帳號所發的訊息，機器人不可用；回應 `message:react` 也共用此額度，只接受伺服器已顯示、未收回的訊息，機器人不可用；社群管理員刪除他人訊息 `chat:message:delete` 亦共用，見第 14 條）；`POST /media/upload` 圖片 ≤ 10MB/檔、影片 ≤ 50MB/檔（`limits.uploadVideoMaxBytes`）、≤ 5 次/分鐘；機器人 `POST /api/media/upload` 另有所有機器人共用的 ≤ 5 次/分鐘額度（`limits.uploadsPerMinute`），聲音檔／PDF／文字檔 ≤ 50MB/檔（`limits.uploadFileMaxBytes`）；frame ≤ 256KB。
