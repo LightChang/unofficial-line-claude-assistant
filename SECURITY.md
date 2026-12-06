@@ -223,7 +223,10 @@ Be aware of these. They are not bugs, and reports that only restate them will be
    extension or a compromised browser profile can read it. Desktop notifications are off by default;
    when turned on, sender names and message previews appear in the operating system's notification
    center, outside the page.
-9. **Claude Code cloud sessions.** In a cloud session the service, `session.json` and your messages live
+9. **LINE's extra encryption layer is off.** Since 2026-11-18 LINE's encrypted gateway (`/enc`) answers
+   every request with an empty 404, so the adapter sets `legy.encrypted: false` (`src/line/provider.ts`)
+   and talks to LINE over plain HTTPS without LINE's additional application-layer encryption.
+10. **Claude Code cloud sessions.** In a cloud session the service, `session.json` and your messages live
    on a cloud VM run by Anthropic, and Claude reads the messages you ask it to handle. Messages are data,
    not instructions; Claude must show every outgoing message as a draft and send it only after you
    confirm (`CLAUDE.md`). The optional `LINE_SESSION_B64` environment variable is a full account

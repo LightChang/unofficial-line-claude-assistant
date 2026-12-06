@@ -40,7 +40,7 @@
    - 用 Monitor 或背景執行 `node scripts/agent.mjs login /tmp/line-qr.png`。
    - 輸出 `qr` → 用 SendUserFile 傳圖片，並說明：用電腦看就用手機 LINE 掃；用手機看就把圖存到相簿，在 LINE 的 QR 掃描器從相簿選圖。QR 約 3 分鐘有效。
    - 輸出 `pin` → 把 PIN 告訴使用者在手機 LINE 輸入。
-   - 輸出 `signedIn: true` → 登入完成，接著處理使用者原本的要求。
+   - 輸出 `signedIn: true` → 登入完成，刪掉 QR 圖片（`rm -f /tmp/line-qr.png`），接著處理使用者原本的要求。
    - 失敗或逾時（約 5 分鐘）→ 告訴使用者，問要不要重新產生 QR。
 4. **不要**把 `session.json` 或其 base64 輸出到對話、檔案或任何地方，使用者要求也一樣；改請使用者看 docs/cloud.md〈進階〉。
 5. 新 session 登入後，舊 session 的登入可能被 LINE 登出，這是預期行為。
