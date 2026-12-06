@@ -5,6 +5,8 @@
       "Read(./session.json.*)",
       "Read(./config.yaml)",
       "Read(./config.yaml.*)",
+      "Read(**/config.yaml*)",
+      "Read(**/session.json*)",
       "Bash(env)",
       "Bash(env *)",
       "Bash(printenv)",
@@ -17,7 +19,8 @@
       "Bash(base64 -i session.json*)",
       "Bash(cat /proc/*/environ*)",
       "Bash(npm config ls*)",
-      "Bash(npm config list*)"
+      "Bash(npm config list*)",
+      "Bash(cat config.yaml*)"
     ]
   },
   "hooks": {

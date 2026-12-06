@@ -12,7 +12,7 @@
 //   node scripts/agent.mjs login <qr.png>              QR 登入：把 QR code 存成圖片（給手機掃），有 PIN 時印出，登入完成後結束
 //
 // 輸出是一行一筆的 JSON，方便程式處理；錯誤印在標準錯誤，結束碼非 0。
-import { lstatSync, readFileSync, realpathSync, unlinkSync, chmodSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync, statSync, unlinkSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { sep } from "node:path";
 import { request } from "node:http";
@@ -41,7 +41,7 @@ function fetchCookie(connectHost, hostHeader, port) {
       response.resume();
       const cookie = response.headers["set-cookie"]?.[0]?.split(";")[0];
       if (response.statusCode === 200 && cookie) resolve(cookie);
-      else reject(new Error("服務拒絕了連線，請確認 config.yaml 的 server.host 與 server.port。"));
+      else reject(new Error(`服務拒絕了連線（${hostHeader}）：設定的位址或連接埠可能不是這個服務。`));
     });
     req.on("timeout", () => req.destroy(new Error("timeout")));
     req.on("error", () => reject(new Error(`連不上服務（http://${hostHeader}）。請先執行 ./linejs.sh start。`)));
@@ -139,7 +139,8 @@ function myIdIn(connection, chatId) {
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "chat:membership" && frame.requestId === id, { requestId: id }), 30_000);
     connection.send({ type: "chat:membership:get", requestId: id, chatId });
-    memberIds.set(chatId, waiting.then((frame) => frame.memberId, () => undefined));
+    // A failed lookup (rate limit, LINE hiccup) is not remembered: the next message asks again.
+    memberIds.set(chatId, waiting.then((frame) => frame.memberId, () => { memberIds.delete(chatId); return undefined; }));
   }
   return memberIds.get(chatId);
 }
@@ -236,7 +237,12 @@ try {
     try { real = realpathSync(draft); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
     const temps = [...new Set(["/tmp", tmpdir()].map((dir) => { try { return realpathSync(dir); } catch { return dir; } }))];
     if (!temps.some((dir) => real.startsWith(dir + sep))) fail(`草稿檔要放在暫存資料夾（${temps.join("、")}）底下。`);
+    // In a shared /tmp another user could pre-create the file and read or swap the draft: only our own, unshared file counts.
+    const info = statSync(real);
+    if (!info.isFile() || (process.getuid && info.uid !== process.getuid()) || (info.mode & 0o022)) fail("草稿檔必須是自己擁有、其他人不能寫入的一般檔案。");
     try { text = readFileSync(real, "utf8").replace(/\r?\n$/, ""); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
+    // Read once, then gone: a later send can never pick up this draft by mistake.
+    try { unlinkSync(real); } catch {}
     if (!text.trim()) fail("草稿檔是空的。");
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
