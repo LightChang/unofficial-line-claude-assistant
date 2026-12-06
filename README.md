@@ -14,7 +14,7 @@
 
 1. **Fork** 這個 repo 到你的 GitHub 帳號。
 2. 到 [claude.ai/code](https://claude.ai/code) 開新 session，存放庫選你的 fork（清單裡找不到的話，依畫面提示把 Claude GitHub App 授權給它），傳一則訊息，例如「幫我設定 LINE」。
-3. 安裝會自動完成。第一次因為雲端環境還沒允許連到 LINE，Claude 會一步步帶你建立環境（約 1 分鐘），之後開新 session 選那個環境。
+3. 安裝會自動完成。如果雲端環境還不允許連到 LINE（新帳號的預設環境就是這樣），Claude 會一步步帶你建立環境（約 1 分鐘），之後開新 session 選那個環境。
 4. Claude 傳來 QR code 時，用手機 LINE 掃描（在手機上看的話，把圖存到相簿，在 LINE 的 QR 掃描器從相簿選圖）；有 PIN 就在手機輸入。
 
 同一個 session 之後不用再掃；每開新 session 要重掃一次。
