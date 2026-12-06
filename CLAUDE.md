@@ -31,7 +31,7 @@
    - 已登入 → 直接處理使用者的要求。
    - 尚未登入 → 使用者要求的事不需要登入（例如 README〈安全自我檢查〉）就先做完；需要登入時告訴使用者要掃 QR，再走〈QR 登入〉。安全檢查要實際讀程式碼、跑指令後照實回報，不要引用 README 或本檔的說法代替查證。
    - 「連不到 LINE」→ 使用者要求的事不需要登入（例如安全自我檢查）就先做完，再走下面的〈首次設定：網路〉；不要嘗試登入。
-   - 沒有 `[line-assistant]` 輸出、`npm ci`／建置失敗、服務沒有回應 → 讀 `cloud-setup.log`／`linejs.log` 末段找原因。
+   - 沒有 `[line-assistant]` 輸出、`npm ci`／建置失敗、服務沒有回應 → 讀 `cloud-setup.log`／`linejs.log` 末段找原因。服務停了（agent.mjs 說連不上服務）→ 執行 `sh scripts/cloud-start.sh` 重新啟動；不要用 `./linejs.sh start`，它在前景執行會卡住。
 2. **首次設定：網路**（新使用者第一次開 session 通常會遇到）。用一般人聽得懂的話說明：目前的雲端環境不允許連到 LINE，要建一個新環境，約 1 分鐘、只要做一次。一次給一步，等使用者回報做完再給下一步：
    1. 在 claude.ai/code 輸入框下方的環境選單（雲朵圖示）選「新增環境」（Add environment）。
    2. 名稱填 `line-assistant`；存放庫按「新增」，加入使用者的 fork（就是這個 session 的 repo）。

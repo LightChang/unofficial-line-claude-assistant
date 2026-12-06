@@ -59,6 +59,7 @@ addr=$(node --input-type=module -e '
 # Tolerate a value pasted together with its own name ("LINE_SESSION_B64=…") and stray whitespace.
 session_b64=$(printf '%s' "$session_b64_raw" | tr -d ' \t\r\n')
 session_b64=${session_b64#LINE_SESSION_B64=}
+restored=0
 
 if has_token; then
   log "session.json has a token; keeping it"
@@ -79,6 +80,7 @@ else
     && node -e 'const d=JSON.parse(require("fs").readFileSync("session.json.restore","utf8")); process.exit(typeof d.userAuthToken==="string" && d.userAuthToken ? 0 : 1)' 2>/dev/null; then
     mv session.json.restore session.json
     chmod 600 session.json
+    restored=1
     say "已從環境變數 LINE_SESSION_B64 還原 LINE 登入資料（$(wc -c < session.json) bytes）。"
   else
     rm -f session.json.restore
@@ -116,7 +118,7 @@ case "$state" in
   *)
     say "LINE 尚未登入。安裝與還原紀錄：${SETUP_LOG}"
     say "請依 CLAUDE.md〈QR 登入〉：在背景執行 node scripts/agent.mjs login /tmp/line-qr.png，等輸出 qr 後用 SendUserFile 把圖片傳給使用者掃描；若輸出 pin，把 PIN 告訴使用者。"
-    if [ -n "$session_b64" ]; then
+    if [ "$restored" = 1 ]; then
       say "LINE_SESSION_B64 有設定但登入已失效：登入完成後提醒使用者，要恢復新 session 自動登入，需在自己電腦重新登入後更新這個值（docs/cloud.md〈進階〉）。"
     fi
     ;;

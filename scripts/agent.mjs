@@ -44,7 +44,7 @@ function fetchCookie(connectHost, hostHeader, port) {
       else reject(new Error(`服務拒絕了連線（${hostHeader}）：設定的位址或連接埠可能不是這個服務。`));
     });
     req.on("timeout", () => req.destroy(new Error("timeout")));
-    req.on("error", () => reject(new Error(`連不上服務（http://${hostHeader}）。請先執行 ./linejs.sh start。`)));
+    req.on("error", () => reject(new Error(`連不上服務（http://${hostHeader}）。請先執行 ${process.env.CLAUDE_CODE_REMOTE === "true" ? "sh scripts/cloud-start.sh" : "./linejs.sh start"}。`)));
     req.end();
   });
 }
@@ -238,7 +238,7 @@ try {
     if (!temps.some((dir) => real.startsWith(dir + sep))) fail(`草稿檔要放在暫存資料夾（${temps.join("、")}）底下。`);
     // In a shared /tmp another user could pre-create the file and read or swap the draft: only our own, unshared file counts.
     const info = statSync(real);
-    if (!info.isFile() || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o022)) fail("草稿檔必須是自己擁有、其他人不能寫入的一般檔案。");
+    if (!info.isFile() || info.nlink !== 1 || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o022)) fail("草稿檔必須是自己擁有、其他人不能寫入、沒有其他連結的一般檔案。");
     try { text = readFileSync(real, "utf8").replace(/\r?\n$/, ""); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
     // Read once, then gone: a later send can never pick up this draft by mistake.
     try { unlinkSync(real); } catch {}
