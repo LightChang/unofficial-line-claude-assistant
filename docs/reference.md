@@ -207,7 +207,7 @@ ws.on("message", (data) => {
 
 不開網頁也能登入、登出與換 Token。CLI **不直接碰 `session.json`**，而是連到**正在執行**的服務：先 `GET /` 取得瀏覽器 cookie，再用同一個 WebSocket（`/ws`）與網頁同樣的流程操作，所以所有安全檢查與狀態都只有一份，網頁與 CLI 看到的登入狀態一致。服務位址取自 `config.yaml` 的 `server`（綁定 `0.0.0.0` 時改連本機迴路）。
 
-**前置**：先 `npm start`，並且已 `npm run build`（CLI 執行的是建置後的 `dist/`）。
+**前置**：服務已啟動（`./linejs.sh start`，會自動安裝與建置；CLI 執行的是建置後的 `dist/`）。
 
 ```sh
 npm run cli -- login     # 登入
@@ -260,7 +260,7 @@ npm run cli              # 不帶指令：顯示用法
 
 | 訊息 | 原因與處理 |
 |---|---|
-| 連不上服務（http://…）。請先執行 npm start。 | 服務沒開，或 `config.yaml` 的 `server.host`／`port` 與服務實際使用的不同 |
+| 連不上服務（http://…）。請先執行 ./linejs.sh start。 | 服務沒開，或 `config.yaml` 的 `server.host`／`port` 與服務實際使用的不同 |
 | 服務拒絕了連線，請確認 config.yaml 的 server.host 與 server.port。 | 連到的不是本服務（例如埠被別的程式佔用），或服務拒絕了該請求 |
 | 服務與 CLI 的通訊協定版本不同… | 程式更新後沒有重建或重啟：`npm run build` 並重新啟動服務 |
 | 非互動環境無法確認；若確定要執行，請加上 --yes。 | 沒有終端機卻需要確認 |

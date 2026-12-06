@@ -2,7 +2,7 @@
 
 ## 語言與開發方式
 
-- 與使用者溝通、文件及 UI 使用繁體中文；技術名詞與程式識別字可保留英文。
+- 與使用者溝通、UI 與正本文件使用繁體中文；README 與技術參考另有英、日版，SECURITY.md 為英文；技術名詞與程式識別字可保留英文。
 - 使用 TypeScript、Node.js ≥22、Node ESM；前端 Vite＋vanilla TypeScript。不得擅自替換框架或最低執行版本。
 - 先讀相關實作、驗證套件 API，再修改；採最小完整修改，不做無關重構或增加不必要依賴。
 - `@evex/linejs` 與 `@evex/linejs-types` 必須釘選 JSR **3.5.0**。不得追蹤 main，升版必須取得維護者同意。
@@ -26,7 +26,7 @@
 | `src/http/apiToken.ts` | 機器人 Token：明文存於 `config.yaml` 的 `api.token`（CLI 產生／撤銷時只改寫該鍵並設 0600，舊 `api-token.json` 啟動時刪除） |
 | `src/cli.ts`（`token`／`token --revoke`） | 機器人 Token 的唯一產生／撤銷入口（網頁不提供 API 視窗，前端不得再加入 Token 管理 UI） |
 | `scripts/agent.mjs` | 給 Claude 用的命令列介面（`status｜chats｜history｜send｜watch｜login`，一行一筆 JSON）；經正在執行的服務的 WS 操作，不直接讀寫 session |
-| `.claude/settings.json` / `scripts/cloud-start.sh` | Claude Code 雲端 session 的 SessionStart hook：只在 `CLAUDE_CODE_REMOTE=true` 時安裝、建置、還原登入（`LINE_SESSION_B64`）、啟動服務並探測能否連到 LINE；本機什麼都不做 |
+| `.claude/settings.json` / `scripts/cloud-start.sh` | `permissions.deny` 擋 Claude 讀登入資料與印環境變數（第二道防線，主規則在 CLAUDE.md）；Claude Code 雲端 session 的 SessionStart hook：只在 `CLAUDE_CODE_REMOTE=true` 時安裝、建置、還原登入（`LINE_SESSION_B64`）、啟動服務並探測能否連到 LINE；本機什麼都不做 |
 | `src/net/proxy.ts` | 偵測到 `HTTPS_PROXY`／`HTTP_PROXY` 時讓 LINE 連線與服務自己的請求經代理（雲端出口代理） |
 | `docs/` | 雲端使用說明（`cloud.md`）與三語技術參考（`reference*.md`） |
 | `SECURITY.md` / `.github/SECURITY.md` | 安全政策（英文）／GitHub 偵測用指標檔 |

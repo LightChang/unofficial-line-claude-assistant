@@ -52,7 +52,7 @@ Before I log in to LINE, please inspect this repo with your own tools instead of
 List any problems with evidence; if there are none, say which files you checked and which commands you ran.
 ```
 
-A second layer of protection: an environment set up as in "Using it from Claude Code on the web" only allows LINE's domains and package managers, so even code that tried to send your data to another site could not reach it (GitHub and the Anthropic API are not restricted by that list). Report problems privately as described in [SECURITY.md](SECURITY.md).
+A second layer of protection: an environment set up as in "Using it from Claude Code on the web" only allows LINE's domains and package managers, which greatly narrows where code can connect. It is not full isolation: the package-manager defaults also include cloud storage and GitHub domains, and the Anthropic API and any MCP connectors you enable are not restricted by that list. Report problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## Features
 

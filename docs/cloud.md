@@ -53,7 +53,7 @@
 
 ### 什麼時候要重新掃 QR
 
-- **同一個 session 繼續用**：不用。主機閒置幾分鐘會暫停，你下一則訊息讓它恢復時，服務會自動重新啟動，登入資料還在。
+- **同一個 session 繼續用**：不用。主機閒置幾分鐘會暫停，你下一則訊息讓它恢復時，服務會自動重新啟動，登入資料還在。但閒置太久、主機被回收換新時，登入資料就不在了，要重新掃 QR（有設 `LINE_SESSION_B64` 則會自動還原）。
 - **開新的 session**：要。每個 session 是一台新主機，沒有之前的登入資料。新 session 登入後，舊 session 的登入可能會被 LINE 登出，同時只用一個 session 即可。
 
 ## Claude 代操作的規則
@@ -66,10 +66,9 @@
 
 如果你也在自己的電腦上跑過這個服務並登入，可以把登入資料放進雲端環境變數，新 session 就會自動登入：
 
-在專案資料夾裡執行：
+在專案資料夾（有 `session.json` 的那一層）執行：
 
 ```sh
-cd unofficial-line-claude-assistant
 base64 -i session.json | pbcopy    # macOS；Linux 用 base64 -w0 session.json
 ```
 

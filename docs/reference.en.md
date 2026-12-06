@@ -207,7 +207,7 @@ ws.on("message", (data) => {
 
 Log in, log out, and replace Tokens without opening the web interface. The CLI **does not directly access `session.json`**; it connects to the **running** service, first using `GET /` to obtain a browser cookie, then the same WebSocket (`/ws`) and workflow as the web interface. There is therefore only one set of security checks and state, and the web interface and CLI see the same login state. The service address comes from `server` in `config.yaml` (a `0.0.0.0` binding is accessed through loopback instead).
 
-**Prerequisites**: run `npm start` first, and have already run `npm run build` (the CLI runs the built `dist/` output).
+**Prerequisites**: the service is running (`./linejs.sh start`, which installs and builds as needed; the CLI runs the built `dist/` output).
 
 ```sh
 npm run cli -- login     # log in
@@ -260,7 +260,7 @@ npm run cli              # no command: show usage
 
 | Message | Meaning, cause, and action |
 |---|---|
-| 連不上服務（http://…）。請先執行 npm start。 | Cannot connect to the service (http://…). Run npm start first. The service is not running, or `server.host`／`port` in `config.yaml` differs from the service's actual settings. |
+| 連不上服務（http://…）。請先執行 ./linejs.sh start。 | Cannot connect to the service (http://…). Run ./linejs.sh start first. The service is not running, or `server.host`／`port` in `config.yaml` differs from the service's actual settings. |
 | 服務拒絕了連線，請確認 config.yaml 的 server.host 與 server.port。 | The service rejected the connection; check server.host and server.port in config.yaml. The endpoint is not this service (for example, another program occupies the port), or the service rejected the request. |
 | 服務與 CLI 的通訊協定版本不同… | The service and CLI have different protocol versions… The program was updated without rebuilding or restarting: run `npm run build` and restart the service. |
 | 非互動環境無法確認；若確定要執行，請加上 --yes。 | Confirmation is unavailable in a non-interactive environment; add --yes if you intend to proceed. Confirmation is required but no terminal is available. |

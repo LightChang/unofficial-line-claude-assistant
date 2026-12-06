@@ -2529,7 +2529,7 @@ test("cli reports a missing service and bad commands without a stack trace", asy
   const dead = { host: "127.0.0.1", port: await freePort() };
   const io = cliIo();
   assert.equal(await runCli(["token", "--yes"], io.api, dead), 1);
-  assert.match(io.err.join("\n"), /npm start/);
+  assert.match(io.err.join("\n"), /linejs\.sh start/);
   for (const args of [["bogus"], ["login", "extra"], ["token", "--force"], ["logout", "--revoke"]]) {
     const bad = cliIo();
     assert.equal(await runCli(args, bad.api, { host: "127.0.0.1", port: probe.port }), 2);

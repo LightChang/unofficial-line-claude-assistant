@@ -1,4 +1,25 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(./session.json)",
+      "Read(./session.json.*)",
+      "Read(./config.yaml)",
+      "Read(./config.yaml.*)",
+      "Bash(env)",
+      "Bash(env *)",
+      "Bash(printenv)",
+      "Bash(printenv *)",
+      "Bash(export -p)",
+      "Bash(declare -p*)",
+      "Bash(set)",
+      "Bash(cat session.json*)",
+      "Bash(base64 session.json*)",
+      "Bash(base64 -i session.json*)",
+      "Bash(cat /proc/*/environ*)",
+      "Bash(npm config ls*)",
+      "Bash(npm config list*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {

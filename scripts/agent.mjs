@@ -5,13 +5,16 @@
 //
 //   node scripts/agent.mjs chats [關鍵字]              列出聊天室（id、種類、未讀、名稱），依最近活動排序
 //   node scripts/agent.mjs history <chatId> [筆數]     讀最近的訊息（預設 20、最多 100），舊到新
-//   node scripts/agent.mjs send <chatId> <文字> [--reply <messageId>]   發送文字訊息
-//   node scripts/agent.mjs send <chatId> --stdin [--reply <messageId>]  文字從標準輸入讀（原樣送出，只去掉結尾一個換行）
+//   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>]   發送文字訊息：草稿檔內容原樣送出（只去掉結尾一個換行）；
+//                                                     文字不經命令列，shell 不會展開草稿裡的 $(…)、反引號、引號或 heredoc 結束標記
 //   node scripts/agent.mjs watch                       持續輸出別人傳來的新訊息，一則一行（Ctrl+C 結束）
 //   node scripts/agent.mjs status                      LINE 是否已登入、帳號名稱、聊天室數
 //   node scripts/agent.mjs login <qr.png>              QR 登入：把 QR code 存成圖片（給手機掃），有 PIN 時印出，登入完成後結束
 //
 // 輸出是一行一筆的 JSON，方便程式處理；錯誤印在標準錯誤，結束碼非 0。
+import { lstatSync, readFileSync, realpathSync, unlinkSync, chmodSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { sep } from "node:path";
 import { request } from "node:http";
 import { WebSocket } from "ws";
 import QRCode from "qrcode";
@@ -110,6 +113,7 @@ function messageLine(message, channelName, me) {
   return {
     chatId: message.channelId,
     chat: channelName,
+    ...(kindOf.get(message.channelId) ? { kind: kindOf.get(message.channelId) } : {}),
     messageId: message.messageId,
     at: new Date(message.createdAt).toISOString(),
     from: message.senderName,
@@ -118,15 +122,31 @@ function messageLine(message, channelName, me) {
     ...(message.replyTo ? { replyTo: message.replyTo } : {}),
     ...(message.mentions?.length ? { mentions: message.mentions.length } : {}),
     ...(me && message.mentions?.some((mention) => mention.userId === me) ? { mentionsMe: true } : {}),
+    ...(message.mentions?.some((mention) => !mention.userId) ? { mentionsAll: true } : {}),
     ...(message.unsent ? { unsent: true } : {}),
     ...(message.decryptFailed ? { decryptFailed: true } : {}),
   };
 }
 
-async function readStdin() {
-  const chunks = [];
-  for await (const chunk of process.stdin) chunks.push(chunk);
-  return Buffer.concat(chunks).toString("utf8");
+// The id this account has in a chat: its mid, except in OpenChat, where members see it as a member id ("p…").
+const memberIds = new Map();
+// Chat kinds by id, kept current from the service so each message line can say whether it is a private chat.
+const kindOf = new Map();
+function myIdIn(connection, chatId) {
+  const me = connection.state.profile?.userId;
+  if (connection.state.channels.find((channel) => channel.channelId === chatId)?.kind !== "square") return Promise.resolve(me);
+  if (!memberIds.has(chatId)) {
+    const id = requestId();
+    const waiting = connection.until(Object.assign((frame) => frame.type === "chat:membership" && frame.requestId === id, { requestId: id }), 30_000);
+    connection.send({ type: "chat:membership:get", requestId: id, chatId });
+    memberIds.set(chatId, waiting.then((frame) => frame.memberId, () => undefined));
+  }
+  return memberIds.get(chatId);
+}
+
+// A QR image is a login credential while valid: never write through an existing file or link, and keep it 0600.
+function clearPath(file) {
+  try { lstatSync(file); unlinkSync(file); } catch (error) { if (error.code !== "ENOENT") throw error; }
 }
 
 function nameOf(state, chatId) {
@@ -140,7 +160,7 @@ function requireChat(state, chatId) {
 
 const [command, ...args] = process.argv.slice(2);
 if (!["chats", "history", "send", "watch", "status", "login"].includes(command)) {
-  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] | send <chatId> <文字> [--reply <messageId>] | watch | status | login <qr.png>");
+  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] | send <chatId> --file <草稿檔> [--reply <messageId>] | watch | status | login <qr.png>");
   process.exit(2);
 }
 
@@ -149,6 +169,9 @@ try { config = await loadConfig(); } catch { fail("無法讀取 config.yaml。")
 let connection;
 try { connection = await connect(config.server, { allowSignedOut: command === "status" || command === "login" }); } catch (error) { fail(error.message); }
 const { state } = connection;
+const refreshKinds = () => { for (const channel of state.channels) kindOf.set(channel.channelId, channel.kind); };
+refreshKinds();
+connection.onFrame((frame) => { if (frame.type === "channels" || frame.type === "channel") refreshKinds(); });
 
 try {
   if (command === "status") {
@@ -161,7 +184,11 @@ try {
     } else {
       connection.onFrame((frame) => {
         if (frame.type === "auth:qr") {
-          void QRCode.toFile(file, frame.url, { width: 480, margin: 2 }).then(() => console.log(JSON.stringify({ qr: file, note: "請用手機 LINE 掃描；約 3 分鐘內有效" })));
+          clearPath(file);
+          void QRCode.toFile(file, frame.url, { width: 480, margin: 2 }).then(() => {
+            chmodSync(file, 0o600);
+            console.log(JSON.stringify({ qr: file, note: "請用手機 LINE 掃描；約 3 分鐘內有效" }));
+          }, (error) => fail(`無法寫入 QR 圖片：${error.message}`));
         }
         if (frame.type === "auth:pin") console.log(JSON.stringify({ pin: frame.code, note: "請在手機 LINE 輸入這個 PIN" }));
       });
@@ -192,31 +219,43 @@ try {
     connection.send({ type: "history:fetch", requestId: id, chatId, limit });
     const page = await waiting;
     const name = nameOf(state, chatId);
-    for (const message of page.messages) console.log(JSON.stringify(messageLine(message, name, state.profile?.userId)));
+    const me = await myIdIn(connection, chatId);
+    for (const message of page.messages) console.log(JSON.stringify(messageLine(message, name, me)));
   } else if (command === "send") {
     const replyIndex = args.indexOf("--reply");
     const replyTo = replyIndex >= 0 ? args[replyIndex + 1] : undefined;
+    if (replyIndex >= 0 && (!replyTo || replyTo.startsWith("--"))) fail("--reply 後面要接 messageId。");
     const rest = replyIndex >= 0 ? [...args.slice(0, replyIndex), ...args.slice(replyIndex + 2)] : args;
-    const [chatId, ...words] = rest;
+    const [chatId, flag, draft, ...extra] = rest;
     requireChat(state, chatId);
-    // --stdin keeps the text away from the shell: no expansion of $(…), backticks or quotes in a draft.
-    const text = words.length === 1 && words[0] === "--stdin" ? (await readStdin()).replace(/\r?\n$/, "") : words.join(" ");
-    if (!text.trim()) fail("缺少要發送的文字。");
+    // The text comes only from a file, never from the command line, so no shell ever parses the draft.
+    if (flag !== "--file" || !draft || extra.length) fail("用法：send <chatId> --file <草稿檔> [--reply <messageId>]");
+    let text;
+    // Drafts live in the temp folder; refusing anything else keeps a misled call from sending session.json or config.yaml.
+    let real;
+    try { real = realpathSync(draft); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
+    const temps = [...new Set(["/tmp", tmpdir()].map((dir) => { try { return realpathSync(dir); } catch { return dir; } }))];
+    if (!temps.some((dir) => real.startsWith(dir + sep))) fail(`草稿檔要放在暫存資料夾（${temps.join("、")}）底下。`);
+    try { text = readFileSync(real, "utf8").replace(/\r?\n$/, ""); } catch (error) { fail(`讀不到草稿檔：${error.message}`); }
+    if (!text.trim()) fail("草稿檔是空的。");
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
     connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
     const sent = await waiting;
-    console.log(JSON.stringify({ sent: true, chatId, chat: nameOf(state, chatId), messageId: sent.messageId }));
+    console.log(JSON.stringify({ sent: true, chatId, chat: nameOf(state, chatId), messageId: sent.messageId, ...(replyTo ? { replyTo } : {}), text }));
   } else if (command === "watch") {
-    const me = state.profile?.userId;
     console.error(`監看中：${state.profile?.displayName ?? ""}（Ctrl+C 結束）`);
+    let queue = Promise.resolve(); // keeps lines in arrival order while an OpenChat member id is looked up
     connection.onFrame((frame) => {
       if (frame.type === "__closed") { console.error("與服務的連線中斷。"); process.exit(1); }
       if (frame.type !== "message") return;
       const { message } = frame;
-      // Own messages (sent here, on the phone or by a bot) are not news.
-      if (message.senderId === me) return;
-      console.log(JSON.stringify(messageLine(message, nameOf(state, message.channelId), me)));
+      queue = queue.then(async () => {
+        const me = await myIdIn(connection, message.channelId);
+        // Own messages (sent here, on the phone or by a bot) are not news.
+        if (message.senderId === me || message.senderId === state.profile?.userId) return;
+        console.log(JSON.stringify(messageLine(message, nameOf(state, message.channelId), me)));
+      });
     });
     await new Promise(() => {});
   }

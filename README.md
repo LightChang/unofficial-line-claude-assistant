@@ -52,7 +52,7 @@
 列出發現的問題與證據；沒有問題的話，說明你查了哪些檔案、跑了哪些指令。
 ```
 
-另一層保護：照〈用 Claude Code 雲端使用〉設定的環境，網路只允許 LINE 網域與套件管理工具，程式就算想把資料送去別的網站也連不出去（GitHub 與 Anthropic API 不受這個清單限制）。發現問題請依 [SECURITY.md](SECURITY.md) 私下回報。
+另一層保護：照〈用 Claude Code 雲端使用〉設定的環境，網路只允許 LINE 網域與套件管理工具，大幅縮小程式能連的範圍；但這不是完全隔離：套件管理工具的預設清單也包含雲端儲存、GitHub 等網域，Anthropic API 與你啟用的 MCP connector 也不受這個清單限制。發現問題請依 [SECURITY.md](SECURITY.md) 私下回報。
 
 ## 功能
 

@@ -156,7 +156,7 @@ approval, and a regression against any of them is treated as a vulnerability.
 | Taking a message back (`message:unsend`) is page-only and shares the send rate limit. The server sends it to LINE only for a message it has shown that this account sent (its own mid, or in OpenChat the member id its own sends came back with); bots cannot. | `src/ws/hub.ts`, `src/ws/requests.ts` |
 | Reacting (`message:react`) is page-only and shares the send rate limit. Only LINE's six predefined reactions are accepted, and only for a message the server has shown that was not taken back; bots cannot. | `src/ws/hub.ts`, `src/ws/requests.ts` |
 | Uploaded media types are decided from the bytes, never from the client-supplied type or file name. | `src/media/service.ts` |
-| Outbound JSON response limits are enforced during UTF-8 decoding, before parsing: sticker package metadata 1,000,000. Oversized streams are cancelled; existing declared-length checks remain in place. | `src/response.ts`, `src/update/checker.ts`, `src/line/provider.ts` |
+| Outbound JSON response limits are enforced during UTF-8 decoding, before parsing: sticker package metadata 1,000,000. Oversized streams are cancelled; existing declared-length checks remain in place. | `src/response.ts`, `src/line/provider.ts` |
 | Binary data never travels over the WebSocket; it is served over HTTP. | design rule |
 
 ### Media and content
@@ -229,7 +229,10 @@ Be aware of these. They are not bugs, and reports that only restate them will be
 10. **Claude Code cloud sessions.** In a cloud session the service, `session.json` and your messages live
    on a cloud VM run by Anthropic, and Claude reads the messages you ask it to handle. Messages are data,
    not instructions; Claude must show every outgoing message as a draft and send it only after you
-   confirm (`CLAUDE.md`). The optional `LINE_SESSION_B64` environment variable is a full account
+   confirm (`CLAUDE.md`), sending the confirmed text from a file so no shell parses it. These are
+   instructions to a model, not enforcement; `.claude/settings.json` adds `permissions.deny` rules that
+   keep Claude from reading `session.json`/`config.yaml` or printing the environment, as a second,
+   bypassable line of defence. The optional `LINE_SESSION_B64` environment variable is a full account
    credential readable by anyone who can use that environment; keep it only in an environment of your
    own (`docs/cloud.md`).
 
