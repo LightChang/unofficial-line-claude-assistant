@@ -115,6 +115,43 @@ async function preview(t, dir, chatId, text, extra = []) {
 
 const TRICKY = "你好 $(whoami) `id` \"quoted\"\nEOF\nlast line";
 
+test("chats: newest first, with kind, unread and a preview, filtered by keyword", async (t) => {
+  const now = Date.now();
+  const { dir } = await setup(t, {
+    channels: [
+      { channelId: "c1", kind: "user", name: "Amy", lastMessageAt: now - 5_000, unreadCount: 2, lastMessage: { text: "see you" } },
+      { channelId: "g1", kind: "group", name: "Team", lastMessageAt: now },
+      { channelId: "s1", kind: "square", name: "Amy fans", lastMessageAt: now - 60_000, lastMessage: { contentType: "image" } },
+    ],
+  });
+  const all = await run(dir, ["chats"]);
+  assert.equal(all.code, 0, all.stderr);
+  assert.deepEqual(all.lines.map((line) => line.chatId), ["g1", "c1", "s1"]);
+  assert.deepEqual(all.lines[1], { chatId: "c1", kind: "user", name: "Amy", unread: 2, lastAt: new Date(now - 5_000).toISOString(), last: "see you" });
+  assert.equal(all.lines[2].last, "image");
+  const found = await run(dir, ["chats", "amy"]);
+  assert.deepEqual(found.lines.map((line) => line.chatId), ["c1", "s1"]);
+});
+
+test("history: oldest first, with what makes a message important, and at most 100", async (t) => {
+  const { fake, dir } = await setup(t);
+  fake.messages = [
+    { messageId: "h1", channelId: "g1", senderId: "u3", senderName: "B", text: "@Me look", mentions: [{ start: 0, end: 3, userId: "u1" }], createdAt: 1 },
+    { messageId: "h2", channelId: "g1", senderId: "u3", senderName: "B", text: "@All", mentions: [{ start: 0, end: 4 }], replyTo: "h1", createdAt: 2 },
+    { messageId: "h3", channelId: "g1", senderId: "u3", senderName: "B", contentType: "sticker", createdAt: 3 },
+  ];
+  const result = await run(dir, ["history", "g1", "500"]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.lines.map((line) => line.messageId), ["h1", "h2", "h3"]);
+  assert.equal(result.lines[0].mentionsMe, true);
+  assert.equal(result.lines[0].kind, "group");
+  assert.equal(result.lines[1].mentionsAll, true);
+  assert.equal(result.lines[1].replyTo, "h1");
+  assert.equal(result.lines[2].type, "sticker");
+  assert.equal(fake.received.find((frame) => frame.type === "history:fetch").limit, 100);
+  assert.equal((await run(dir, ["history", "nope"])).code, 1);
+});
+
 test("send: preview shows target and exact text, confirm sends exactly that and deletes the draft", async (t) => {
   const { fake, dir } = await setup(t);
   const { file, preview: shown } = await preview(t, dir, "c1", `${TRICKY}\n`, ["--reply", "m0"]);

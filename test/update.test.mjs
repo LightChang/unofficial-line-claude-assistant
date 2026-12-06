@@ -61,6 +61,10 @@ test("update check: lists commits and flags what changes Claude's rules, permiss
     await writeFile(join(upstream, "README.md"), "v2\n");
     await writeFile(join(upstream, "config.example.yaml"), "server: {}\n");
     await writeFile(join(upstream, ".gitignore"), "dist\n");
+    await mkdir(join(upstream, "docs/.claude"), { recursive: true });
+    await writeFile(join(upstream, "docs/CLAUDE.md"), "folder rules\n");
+    await writeFile(join(upstream, "docs/.claude/settings.json"), "{}\n");
+    await writeFile(join(upstream, "CLAUDE.local.md"), "local rules\n");
     await writeFile(join(upstream, "tsconfig.json"), "{}\n");
     // A rename must not hide that the permission rules went away.
     await rename(join(upstream, ".claude/settings.json"), join(upstream, "harmless.json"));
@@ -77,6 +81,9 @@ test("update check: lists commits and flags what changes Claude's rules, permiss
   assert.deepEqual(flags["README.md"], {});
   assert.deepEqual(flags["config.example.yaml"], { runsWithLogin: true });
   assert.deepEqual(flags[".gitignore"], { sensitive: true });
+  assert.deepEqual(flags["docs/CLAUDE.md"], { sensitive: true });
+  assert.deepEqual(flags["docs/.claude/settings.json"], { sensitive: true });
+  assert.deepEqual(flags["CLAUDE.local.md"], { sensitive: true });
   assert.deepEqual(flags["tsconfig.json"], { runsWithLogin: true });
   assert.ok("harmless.json" in flags);
 });
@@ -119,4 +126,50 @@ test("update: refuses uncommitted changes, bad commits and anything but a fast-f
   const before = git(session, "rev-parse", "HEAD");
   assert.equal(update(session, "apply", diverged.out.commit).code, 1);
   assert.equal(git(session, "rev-parse", "HEAD"), before, "nothing was reset or rebased");
+});
+
+test("update: a shallow clone, as a cloud session may have, still fast-forwards", async (t) => {
+  const { upstream, session } = await repos(t);
+  const shallow = `${session}-shallow`;
+  t.after(() => rm(shallow, { recursive: true, force: true }));
+  await publish(upstream, () => writeFile(join(upstream, "README.md"), "v2\n"), "v2");
+  await publish(upstream, () => writeFile(join(upstream, "README.md"), "v3\n"), "v3");
+  git(resolve(session, ".."), "clone", "-q", "--depth", "1", `file://${git(session, "remote", "get-url", "origin")}`, shallow);
+  git(shallow, "reset", "-q", "--hard", "HEAD"); // at v3 already: step back by fetching the old tip only
+  const v1 = git(upstream, "rev-list", "--max-parents=0", "HEAD");
+  git(shallow, "fetch", "-q", "--depth", "1", "origin", v1);
+  git(shallow, "reset", "-q", "--hard", v1);
+  const checked = update(shallow, "check");
+  assert.equal(checked.code, 0, checked.stderr);
+  assert.equal(checked.out.fastForward, true);
+  assert.equal(update(shallow, "apply", checked.out.commit).code, 0);
+  assert.equal(git(shallow, "log", "-1", "--format=%s"), "v3");
+});
+
+/** A session clone whose service.mjs and hook are stand-ins, to run apply as in a cloud session. */
+async function cloudSession(t, stopExit) {
+  const { upstream, session } = await repos(t);
+  await publish(upstream, async () => {
+    await writeFile(join(upstream, "scripts/service.mjs"), `process.exit(${stopExit});\n`);
+    await writeFile(join(upstream, "scripts/cloud-start.sh"), "echo '[line-assistant] 服務已啟動'\necho '[line-assistant] LINE 已登入'\n");
+  }, "stand-ins");
+  git(session, "pull", "-q", "--ff-only");
+  await publish(upstream, () => writeFile(join(upstream, "README.md"), "v3\n"), "v3");
+  const checked = update(session, "check");
+  const result = spawnSync(process.execPath, [join(session, "scripts/update.mjs"), "apply", checked.out.commit], { cwd: session, env: { ...env, CLAUDE_CODE_REMOTE: "true" }, encoding: "utf8" });
+  return { code: result.status, stderr: result.stderr, out: JSON.parse(result.stdout.trim()) };
+}
+
+test("update apply in a cloud session: restarts through the hook and passes its report on", async (t) => {
+  const result = await cloudSession(t, 0);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.out.updated, true);
+  assert.deepEqual(result.out.hook, ["[line-assistant] 服務已啟動", "[line-assistant] LINE 已登入"]);
+});
+
+test("update apply in a cloud session: an old service that will not stop is reported, not hidden", async (t) => {
+  const result = await cloudSession(t, 1);
+  assert.equal(result.code, 1);
+  assert.equal(result.out.restarted, false);
+  assert.equal(result.out.hook, undefined, "the hook did not run");
 });

@@ -15,13 +15,18 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
 
 /** Paths whose changes alter Claude's instructions or permissions, what runs at session start, or what gets installed. */
-const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md", "scripts/", "web/vite.config.mjs", "linejs.sh", "linejs.ps1", ".gitignore", ".npmrc", "package.json", "package-lock.json"];
+const SENSITIVE = [".claude/", ".mcp.json", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "scripts/", "web/vite.config.mjs", "linejs.sh", "linejs.ps1", ".gitignore", ".npmrc", "package.json", "package-lock.json"];
 /** Code the service runs while signed in to LINE: not "sensitive" in the sense above, but it can read the login and talk to the network. */
 const RUNS_WITH_LOGIN = ["src/", "web/", "tsconfig.json", "tsconfig.web.json", "config.example.yaml"]; // the example becomes config.yaml in every new cloud session
 /** Paths whose changes reach Claude fully only in a new session (loaded once when the session starts). */
-const SESSION_LOADED = [".claude/", ".mcp.json", "CLAUDE.md", "AGENTS.md"];
+const SESSION_LOADED = [".claude/", ".mcp.json", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"];
+/** Claude reads these wherever they are (a folder's CLAUDE.md when it works there, .claude/ settings in any folder). */
+const ANYWHERE = new Set([".claude/", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"]);
 
-const matches = (path, list) => list.some((entry) => (entry.endsWith("/") ? path.startsWith(entry) : path === entry));
+const matches = (path, list) => list.some((entry) => {
+  if (ANYWHERE.has(entry)) return entry.endsWith("/") ? `/${path}`.includes(`/${entry}`) : path.split("/").pop() === entry;
+  return entry.endsWith("/") ? path.startsWith(entry) : path === entry;
+});
 
 function fail(message) {
   console.error(`錯誤：${message}`);
@@ -55,6 +60,8 @@ const [command, target] = process.argv.slice(2);
 if (command === "check") {
   requireClean();
   const branch = defaultBranch();
+  // A shallow clone lacks the history that tells a fast-forward apart from a diverged branch.
+  if (git("rev-parse", "--is-shallow-repository") === "true") git("fetch", "--quiet", "--unshallow", "origin", branch);
   git("fetch", "--quiet", "origin", branch);
   const remote = git("rev-parse", "FETCH_HEAD");
   const head = git("rev-parse", "HEAD");
