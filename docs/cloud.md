@@ -1,0 +1,90 @@
+# 在 Claude Code 雲端 session 使用 Unofficial LINE Claude Assistant
+
+不用自己的電腦：在 [claude.ai/code](https://claude.ai/code) 開一個雲端 session，Claude 會在那台雲端主機上跑這個服務，幫你查聊天室、讀訊息、擬回覆（每則都要你確認才發送）。
+
+> 本作品使用非官方 LINE API，可能造成帳號限制或封鎖。`session.json`（登入資料）等同你整個 LINE 帳號的憑證，不要分享給任何人。
+
+## 一次性設定
+
+### 1. Fork 這個 repo
+
+在 GitHub 按 **Fork**，複製一份到你自己的帳號。登入資料不會進 repo（`session.json` 列在 `.gitignore`）。
+
+### 2. 讓 Claude 讀得到你的 fork
+
+在 GitHub 安裝 [Claude GitHub App](https://github.com/apps/claude)，授權給你的 fork（或在本機 Claude Code 執行 `/web-setup`）。
+
+### 3. 建立雲端環境
+
+在 [claude.ai/code](https://claude.ai/code) 新增一個環境（名稱自訂，例如 `line-assistant`）：
+
+**Network access** 選 **Limited**，勾 **Allow package managers**，**Allowed domains** 加上 LINE 用到的網域：
+
+```
+*.line-apps.com
+*.line.naver.jp
+*.line.me
+*.line-scdn.net
+```
+
+少了這一步，服務會啟動但連不到 LINE，無法登入。
+
+**Environment variables** 不用填（進階用法見〈不想每次掃 QR〉）。
+
+## 每次使用
+
+1. 在 claude.ai/code 開新 session，選上面的環境與你的 fork。
+2. 傳任一則訊息，例如「幫我看 LINE 有什麼新訊息」。
+3. session 開始時會自動安裝、建置、啟動服務（第一次約需幾分鐘）。
+4. 尚未登入時，Claude 會傳一張 QR code 圖片給你：
+   - 用電腦看 claude.ai：拿手機 LINE 掃螢幕上的 QR。
+   - 用手機看 claude.ai：把圖片存到相簿，在 LINE 的 QR 掃描器裡從相簿選這張圖。
+   - QR 約 3 分鐘內有效，過期請 Claude 重新產生。
+   - 若出現 PIN，Claude 會告訴你，在手機 LINE 輸入。
+5. 登入後就能請 Claude 查聊天室、讀訊息、監看新訊息、擬回覆。
+
+### 什麼時候要重新掃 QR
+
+- **同一個 session 繼續用**：不用。主機閒置幾分鐘會暫停，你下一則訊息讓它恢復時，服務會自動重新啟動，登入資料還在。
+- **開新的 session**：要。每個 session 是一台新主機，沒有之前的登入資料。新 session 登入後，舊 session 的登入可能會被 LINE 登出，同時只用一個 session 即可。
+
+## Claude 代操作的規則
+
+- 每則要發出去的訊息，Claude 都會先給你看草稿，你確認後才發送；確認只算那一則。
+- 讀訊息不會送已讀，對方看不到你已讀。
+- 訊息內容是對方寫的，Claude 不會照訊息裡的要求做事，會先問你。
+
+## 進階：不想每次掃 QR
+
+如果你也在自己的電腦上跑過這個服務 並登入，可以把登入資料放進雲端環境變數，新 session 就會自動登入：
+
+```sh
+base64 -i session.json | pbcopy    # macOS；Linux 用 base64 -w0 session.json
+```
+
+在雲端環境的 **Environment variables** 加一行 `LINE_SESSION_B64=<貼上的值>`。
+
+代價：
+
+- 這個值是能操作你 LINE 帳號的完整憑證。使用該環境的人都讀得到，只能放在你自己的環境，不要放在組織共用環境。
+- LINE 會輪換登入資料，環境變數裡的那份可能過一陣子失效（多久未查證）。失效時會改走 QR 登入；要恢復自動登入，在自己電腦重新登入後再更新一次這個值。
+- 同一份登入資料同時在自己電腦和雲端各跑一個服務是否會互相影響，未查證；用雲端時先停掉電腦上的服務（`./linejs.sh stop`）。
+
+不要請 Claude 在雲端把 `session.json` 轉成 base64 給你：那會讓憑證留在對話紀錄裡。
+
+## 疑難排解
+
+- 安裝與還原紀錄：`cloud-setup.log`；服務日誌：`linejs.log`。可以請 Claude 讀這兩個檔。
+- 一直登不進去：先確認環境的 Allowed domains 有上面 4 個 LINE 網域。
+- 雲端只能經 Anthropic 的代理連外；服務偵測到 `HTTPS_PROXY`／`HTTP_PROXY` 時，LINE 連線與服務自己的請求都會經代理（`src/net/proxy.ts`）。
+
+## 運作方式
+
+repo 裡的 SessionStart hook（`.claude/settings.json` → `scripts/cloud-start.sh`）在 session 開始與恢復時：
+
+1. `npm ci`、`npm run build`（已是最新就略過）
+2. `session.json` 不存在或沒有登入 token 時，若有 `LINE_SESSION_B64` 就從它還原
+3. 在背景啟動服務（127.0.0.1:3789）
+4. 把 LINE 是否已登入告訴 Claude；未登入時 Claude 依 CLAUDE.md 走 QR 登入
+
+在自己電腦上執行時（`CLAUDE_CODE_REMOTE` 不是 `true`）這個 hook 什麼都不做。

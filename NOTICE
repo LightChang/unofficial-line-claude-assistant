@@ -1,0 +1,25 @@
+Unofficial LINE Claude Assistant
+Copyright 2026 LightChang
+
+This product is a modified version of LINE.js
+(https://github.com/JS-PACKAGE/LINE.js), forked at commit dc5d634 and
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Changes from the original:
+- Removed the GitHub release update checker (src/update/), the
+  `npm run update` script, the `update:available` protocol frame, the
+  web release notice and the `update` section of config.yaml.
+- Removed the upstream GitHub Pages CNAME.
+- Renamed the project to Unofficial LINE Claude Assistant and the npm
+  package to `unofficial-line-claude-assistant`.
+- Upgraded ws to 8.23.1, vite to 6.4.6 and pinned undici to 7.30.3 to
+  clear high-severity npm audit advisories.
+- Fixed loading the channel list for accounts in more than 100 groups.
+- Added scripts/agent.mjs so Claude can find chats, read and send
+  messages and watch for new ones without the web page.
+- Added Claude Code cloud session support: a SessionStart hook
+  (scripts/cloud-start.sh) that installs, builds and starts the service,
+  restores the login from LINE_SESSION_B64 when set, and HTTPS proxy
+  support for LINE connections (src/net/proxy.ts).
+- Rewrote the documentation for users (README, docs/cloud.md,
+  docs/reference.md) and removed the project plan (PLAN.md).
