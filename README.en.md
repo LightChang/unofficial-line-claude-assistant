@@ -15,7 +15,7 @@ No computer of your own needed: in a cloud session on [claude.ai/code](https://c
 1. **Fork** this repo to your GitHub account.
 2. On [claude.ai/code](https://claude.ai/code), start a new session with your fork as the repository (if it is not listed, follow the prompt to grant the Claude GitHub App access to it), and send a message such as "Set up LINE for me".
 3. Installation is automatic. If the cloud environment does not allow LINE yet (a new account's default environment does not), Claude walks you through creating one (about a minute); pick that environment for later sessions.
-4. When Claude sends you a QR code, scan it with LINE on your phone (if you are viewing on your phone, save the image to your photos and pick it from the album in LINE's QR code reader); if a PIN appears, enter it on your phone.
+4. When Claude sends you a QR code, show it on a **computer** with claude.ai open and scan the screen with LINE on your phone (LINE does not accept a phone screenshot or an image picked from the album for login); if a PIN appears, enter it on your phone.
 
 You do not need to scan again within the same session; each new session requires one scan.
 

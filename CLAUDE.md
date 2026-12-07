@@ -46,7 +46,7 @@
    使用者有 Claude in Chrome 擴充功能的話，也可以請他把 README〈用 Claude Code 雲端使用〉裡的設定指令貼給擴充功能代做，但先刪掉第 1 步（已經 fork 過）；做完後照上面第 5 步開新 session。
 3. **QR 登入**：
    - 用 Monitor 或背景執行 `node scripts/agent.mjs login /tmp/line-qr.png`。
-   - 輸出 `qr` → 用 SendUserFile 傳圖片，並說明：用電腦看就用手機 LINE 掃；用手機看就把圖存到相簿，在 LINE 的 QR 掃描器從相簿選圖。QR 約 3 分鐘有效。
+   - 輸出 `qr` → 用 SendUserFile 傳圖片，並說明：要在**電腦**上打開這個 session 顯示 QR，用手機 LINE 掃電腦螢幕；手機截圖或從相簿選圖 LINE 不接受。使用者正在用手機看時，請他先到電腦打開同一個 session 再掃。QR 約 3 分鐘有效。
    - 輸出 `pin` → 把 PIN 告訴使用者在手機 LINE 輸入。
    - 輸出 `signedIn: true` → 登入完成（QR 圖片 agent.mjs 已自己刪掉），接著處理使用者原本的要求。
    - 失敗或逾時（約 5 分鐘）→ 告訴使用者，問要不要重新產生 QR。
