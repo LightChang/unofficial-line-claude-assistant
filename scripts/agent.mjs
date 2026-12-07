@@ -284,7 +284,7 @@ if (!["chats", "history", "send", "watch", "status", "login"].includes(command))
 let config;
 try { config = await loadConfig(root); } catch { fail("無法讀取 config.yaml。"); }
 let connection;
-try { connection = await connect(config.server, { allowSignedOut: command === "status" || command === "login" }); } catch (error) { fail(error.message); }
+try { connection = await connect(config.server, { allowSignedOut: ["status", "login", "watch"].includes(command) }); } catch (error) { fail(error.message); }
 const { state } = connection;
 const refreshKinds = () => { for (const channel of state.channels) kindOf.set(channel.channelId, channel.kind); };
 refreshKinds();
@@ -425,6 +425,16 @@ try {
     // Runs until stopped: when the service restarts (update, VM resume) it reconnects by itself.
     const { options } = parseOptions(args, [], ["--important"]);
     let current = connection;
+    // On stdout as well, so whatever relays the watch to Claude shows why it stopped or what LINE is doing.
+    const announce = (conn, extra) => {
+      if (!conn.state.signedIn) {
+        console.log(JSON.stringify({ signedIn: false, ...(conn.state.loggingIn ? { loggingIn: true } : {}), ...extra, note: conn.state.loggingIn ? "服務正在進行 QR 登入，約 3 分鐘後用 status 查，登入後再監看" : "LINE 已登出：照 CLAUDE.md〈QR 登入〉重新登入後再監看" }));
+        process.exit(1);
+      }
+      const lineConnection = conn.state.listen && conn.state.listen !== "listening" ? { lineConnection: conn.state.listen } : {};
+      if (extra || lineConnection.lineConnection) console.log(JSON.stringify({ ...extra, ...lineConnection }));
+    };
+    announce(current);
     for (;;) {
       console.error(`監看中：${current.state.profile?.displayName ?? ""}（Ctrl+C 結束）`);
       await new Promise((closed) => {
@@ -457,10 +467,9 @@ try {
         await sleep(Math.min(30_000, attempt * 3_000));
         try { current = await connect(config.server, { allowSignedOut: true }); break; } catch (error) { console.error(`重新連線失敗（${error.message}），稍後再試。`); }
       }
-      if (!current.state.signedIn) fail("重新連上服務，但 LINE 已登出：照 CLAUDE.md〈QR 登入〉重新登入後再監看。");
+      announce(current, { reconnected: true, at: new Date().toISOString(), note: "中斷期間的新訊息不會補送；需要時用 history 查" });
       for (const channel of current.state.channels) kindOf.set(channel.channelId, channel.kind);
       current.onFrame((frame) => { if (frame.type === "channels" || frame.type === "channel") for (const channel of current.state.channels) kindOf.set(channel.channelId, channel.kind); });
-      console.log(JSON.stringify({ reconnected: true, at: new Date().toISOString(), note: "中斷期間的新訊息不會補送；需要時用 history 查" }));
     }
   }
 } catch (error) {

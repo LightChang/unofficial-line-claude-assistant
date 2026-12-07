@@ -33,6 +33,7 @@ async function fakeService(t, { auth = "ready", channels = [{ channelId: "c1", k
     sockets: new Set(),
     received: [],
     messages: [{ messageId: "m0", channelId: "c1", senderId: "u2", senderName: "Amy", text: "hi", createdAt: Date.now() - 60_000 }],
+    auth, // what the next connection is told: ready, idle or authenticating
     refuseUpgrade: undefined, // (n) => true to drop the nth upgrade
     onConnect: undefined, // (ws, n) => void
   };
@@ -44,8 +45,8 @@ async function fakeService(t, { auth = "ready", channels = [{ channelId: "c1", k
     wss.handleUpgrade(req, socket, head, (ws) => {
       fake.sockets.add(ws);
       ws.on("close", () => fake.sockets.delete(ws));
-      if (auth === "authenticating") { ws.send(JSON.stringify({ type: "auth:state", state: "authenticating" })); }
-      else if (auth === "idle") { ws.send(JSON.stringify({ type: "auth:state", state: "idle" })); }
+      if (fake.auth === "authenticating") { ws.send(JSON.stringify({ type: "auth:state", state: "authenticating" })); }
+      else if (fake.auth === "idle") { ws.send(JSON.stringify({ type: "auth:state", state: "idle" })); }
       else {
         ws.send(JSON.stringify({ type: "status", state: "listening" }));
         ws.send(JSON.stringify({ type: "auth:ready", profile: { userId: "u1", displayName: "Me" } }));
@@ -366,6 +367,25 @@ test("watch --important: only private chats and mentions, LINE state changes, an
   assert.equal(result.lines.find((line) => line.messageId === "b").mentionsMe, true);
   assert.equal(result.lines.find((line) => line.messageId === "e").mentionsAll, true);
   assert.equal(result.lines.find((line) => line.messageId === "c").kind, "user");
+});
+
+test("watch: signed out at the start or after a restart, and LINE already reconnecting, all show on stdout", async (t) => {
+  const { fake, dir } = await setup(t);
+  fake.onConnect = (ws, n) => {
+    if (n === 1) setTimeout(() => { fake.auth = "idle"; ws.close(); }, 300); // the service restarts and comes back signed out
+  };
+  const restarted = await run(dir, ["watch"], { timeout: 45_000 });
+  assert.equal(restarted.code, 1);
+  assert.deepEqual(restarted.lines.map((line) => [line.signedIn, line.reconnected]), [[false, true]]);
+
+  const notSignedIn = await run(dir, ["watch"]);
+  assert.equal(notSignedIn.code, 1);
+  assert.equal(notSignedIn.lines[0].signedIn, false);
+
+  fake.auth = "ready";
+  fake.onConnect = (ws) => ws.send(JSON.stringify({ type: "status", state: "reconnecting" }));
+  const dropped = await run(dir, ["watch"], { timeout: 45_000, stopWhen: (line) => line.lineConnection });
+  assert.equal(dropped.lines[0].lineConnection, "reconnecting");
 });
 
 test("status: signed in, with the account and LINE connection the hook reports", async (t) => {
