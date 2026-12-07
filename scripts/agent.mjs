@@ -378,9 +378,9 @@ try {
         note: "把 chat、kind、replyTo 與 text 原樣給使用者確認；確認後用同樣的參數加 --confirm <confirm> 送出（不要加 --preview）",
       }));
     } else {
+      requireChat(state, chatId); // before using up the draft and code, so an unknown chat can be retried as is
       const text = readDraft(options.file, { consume: true });
       if (!redeemConfirm(options.confirm, chatId, replyTo, text)) fail("確認碼無效：已經用過，或聊天室、回覆對象、草稿內容和預覽時不同。草稿檔已刪除，重新寫草稿並 --preview 給使用者確認。");
-      requireChat(state, chatId);
       if (replyTo) {
         // The service replies only to messages it holds in memory, and a restart (VM resume) empties it: show it the chat again.
         const id = requestId();

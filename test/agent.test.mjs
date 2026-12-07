@@ -196,6 +196,17 @@ test("send: a confirmation code works once, only for what was previewed, and can
   assert.equal(fake.sent().length, 1, "only the first, previewed send went out");
 });
 
+test("send: an unknown chat at confirm time keeps the draft and code for a retry", async (t) => {
+  const { fake, dir } = await setup(t);
+  const { file, preview: shown } = await preview(t, dir, "c1", "hello");
+  const wrong = await run(dir, ["send", "nope", "--file", file, "--confirm", shown.confirm]);
+  assert.equal(wrong.code, 1);
+  assert.equal(await exists(file), true);
+  const sent = await run(dir, ["send", "c1", "--file", file, "--confirm", shown.confirm]);
+  assert.equal(sent.lines[0].sent, true, sent.stderr);
+  assert.equal(fake.sent().length, 1);
+});
+
 test("send: a draft the Write tool leaves readable by others (0644) is accepted", async (t) => {
   const { fake, dir } = await setup(t);
   const file = await draft(t, "hello", 0o644);
