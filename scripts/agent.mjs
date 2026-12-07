@@ -86,6 +86,7 @@ async function connect(server, { allowSignedOut = false } = {}) {
   });
   socket.on("error", () => {});
   const until = (match, ms = WAIT_MS) => new Promise((resolve, reject) => {
+    if (state.closed) { reject(new Error("與服務的連線中斷。")); return; }
     const timer = setTimeout(() => { listeners.delete(listener); reject(new Error("等待服務回應逾時。")); }, ms);
     const listener = (frame) => {
       if (frame.type === "__closed") { clearTimeout(timer); listeners.delete(listener); reject(new Error("與服務的連線中斷。")); return; }
@@ -120,7 +121,11 @@ async function connect(server, { allowSignedOut = false } = {}) {
   if (state.closed) throw new Error("與服務的連線中斷。"); // closed while waiting: callers must not work on a dead connection
   return {
     state,
-    send: (frame) => socket.send(JSON.stringify(frame)),
+    send: (frame) => {
+      // ws drops a frame sent on a closing socket without a word: refuse, so nothing is taken for sent that never left.
+      if (socket.readyState !== WebSocket.OPEN) throw Object.assign(new Error("與服務的連線中斷。"), { code: "NOT_CONNECTED" });
+      socket.send(JSON.stringify(frame));
+    },
     until,
     onFrame: (listener) => listeners.add(listener),
     close: () => socket.close(),
@@ -399,7 +404,11 @@ try {
       }
       const id = requestId();
       const waiting = connection.until(Object.assign((frame) => frame.type === "sent" && frame.requestId === id, { requestId: id }), 30_000);
-      connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) });
+      waiting.catch(() => {});
+      try { connection.send({ type: "message:send", requestId: id, chatId, text, ...(replyTo ? { replyTo } : {}) }); } catch (error) {
+        console.log(JSON.stringify({ sent: false, chatId, chat: nameOf(state, chatId), ...(replyTo ? { replyTo } : {}), text, error: error.message, note: "與服務的連線在送出前就中斷，訊息沒有送出。告訴使用者，稍後從預覽重來" }));
+        process.exit(1);
+      }
       const startedAt = Date.now();
       const deadline = startedAt + 100_000; // checking for the message ends within 100 s of sending it
       const result = { chatId, chat: nameOf(state, chatId), ...(replyTo ? { replyTo } : {}), text };

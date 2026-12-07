@@ -399,6 +399,50 @@ test("watch: a service that drops again while the chat list is still empty is re
   assert.equal(result.lines.at(-1).reconnected, true, result.stderr);
 });
 
+test("send: the service going away just before sending is reported as not sent", async (t) => {
+  let historyCalls = 0;
+  const { fake, dir } = await setup(t, {
+    behave: (frame, ws) => {
+      if (frame.type !== "history:fetch" || ++historyCalls === 1) return;
+      // Answer the reread before a reply, then go away (a restart) before the message is sent.
+      ws.send(JSON.stringify({ type: "history", requestId: frame.requestId, messages: fake.messages.filter((m) => m.channelId === frame.chatId) }));
+      ws.close();
+      return "handled";
+    },
+  });
+  const { file, preview: shown } = await preview(t, dir, "c1", "hello", ["--reply", "m0"]);
+  const result = await run(dir, ["send", "c1", "--file", file, "--reply", "m0", "--confirm", shown.confirm]);
+  assert.equal(result.lines[0]?.sent, false, result.stdout + result.stderr);
+  assert.equal(fake.received.filter((frame) => frame.type === "message:send").length, 0);
+});
+
+test("status: signed out, as the hook's \"not signed in\" branch expects", async (t) => {
+  const { dir } = await setup(t, { auth: "idle" });
+  const status = await run(dir, ["status"]);
+  assert.equal(status.code, 0, status.stderr);
+  assert.equal(status.lines[0].signedIn, false);
+  assert.equal(status.lines[0].loggingIn, undefined);
+  assert.doesNotMatch(status.stdout, /"signedIn":true|"loggingIn":true/);
+});
+
+test("login: a PIN, when LINE asks for one, is printed for the user", async (t) => {
+  const { dir } = await setup(t, {
+    auth: "idle",
+    behave: (frame, ws) => {
+      if (frame.type !== "auth:start") return;
+      ws.send(JSON.stringify({ type: "auth:qr", url: "https://example.invalid/qr" }));
+      setTimeout(() => ws.send(JSON.stringify({ type: "auth:pin", code: "123456" })), 200);
+      setTimeout(() => ws.send(JSON.stringify({ type: "auth:ready", profile: { userId: "u1", displayName: "Me" } })), 400);
+    },
+  });
+  const qr = join(await mkdtemp(join(tmpdir(), "agent-qr-")), "qr.png");
+  t.after(() => rm(resolve(qr, ".."), { recursive: true, force: true }));
+  const result = await run(dir, ["login", qr]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.lines.map((line) => Object.keys(line)[0]), ["qr", "pin", "signedIn"]);
+  assert.equal(result.lines[1].pin, "123456");
+});
+
 test("status: signed in, with the account and LINE connection the hook reports", async (t) => {
   const { dir } = await setup(t);
   const status = await run(dir, ["status"]);
