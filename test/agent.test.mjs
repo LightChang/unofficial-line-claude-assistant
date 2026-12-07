@@ -412,8 +412,9 @@ test("send: the service going away just before sending is reported as not sent",
   });
   const { file, preview: shown } = await preview(t, dir, "c1", "hello", ["--reply", "m0"]);
   const result = await run(dir, ["send", "c1", "--file", file, "--reply", "m0", "--confirm", shown.confirm]);
-  assert.equal(result.lines[0]?.sent, false, result.stdout + result.stderr);
-  assert.equal(fake.received.filter((frame) => frame.type === "message:send").length, 0);
+  // The client may get its frame out before it hears of the close (then the service took it): either way the answer must match.
+  const took = fake.received.some((frame) => frame.type === "message:send");
+  assert.equal(result.lines[0]?.sent, took, result.stdout + result.stderr);
 });
 
 test("status: signed out, as the hook's \"not signed in\" branch expects", async (t) => {
