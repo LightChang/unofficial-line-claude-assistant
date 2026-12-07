@@ -388,6 +388,17 @@ test("watch: signed out at the start or after a restart, and LINE already reconn
   assert.equal(dropped.lines[0].lineConnection, "reconnecting");
 });
 
+test("watch: a service that drops again while the chat list is still empty is retried, not left hanging", async (t) => {
+  const { fake, dir } = await setup(t, { channels: [] });
+  fake.onConnect = (ws, n) => {
+    if (n === 1) { ws.send(JSON.stringify({ type: "channels", channels: [{ channelId: "c1", kind: "user", name: "Amy" }] })); setTimeout(() => ws.close(), 300); }
+    if (n === 2) setTimeout(() => ws.close(), 300); // drops while the reconnect waits for a chat list
+  };
+  const result = await run(dir, ["watch"], { timeout: 60_000, stopWhen: (line) => line.reconnected });
+  assert.ok(fake.upgrades >= 3, `reconnected ${fake.upgrades - 1} times`);
+  assert.equal(result.lines.at(-1).reconnected, true, result.stderr);
+});
+
 test("status: signed in, with the account and LINE connection the hook reports", async (t) => {
   const { dir } = await setup(t);
   const status = await run(dir, ["status"]);

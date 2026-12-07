@@ -117,6 +117,7 @@ async function connect(server, { allowSignedOut = false } = {}) {
   if (!state.signedIn && !allowSignedOut) throw new Error("LINE 尚未登入。先執行 node scripts/agent.mjs login <qr.png>，把 QR code 給使用者用手機掃。");
   // Right after sign-in the list can still be empty while LINE answers; wait a little for a real one (an account may have none).
   if (state.signedIn && state.channels.length === 0) await until((frame) => frame.type === "channels" && frame.channels.length > 0, 15_000).catch(() => {});
+  if (state.closed) throw new Error("與服務的連線中斷。"); // closed while waiting: callers must not work on a dead connection
   return {
     state,
     send: (frame) => socket.send(JSON.stringify(frame)),
@@ -460,6 +461,7 @@ try {
             console.log(JSON.stringify(line));
           });
         });
+        if (current.state.closed) closed(); // closed before the listener was there
       });
       console.error("與服務的連線中斷，重新連線中…");
       memberIds.clear();
