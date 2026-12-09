@@ -2,99 +2,79 @@
 
 # Unofficial LINE Claude Assistant
 
-Let Claude manage your LINE messages: in a Claude Code cloud session it finds chats, reads messages, and drafts replies, and every message is sent only after you confirm it. It can also run on your own computer as a LINE web client.
+Let Claude read and answer your LINE messages for you. Every message it wants to send is shown to you first, and goes out only after you say yes.
 
-> **Unofficial project**, not affiliated with LINE or Anthropic. It uses unofficial LINE APIs and may cause account restrictions or bans; **try it with a secondary account first**.
+> **This is not an official LINE or Anthropic product.** Connecting to LINE this way may get your account restricted or suspended, so **try it with an account you don't mind losing first**.
 
-**Quick navigation**: [Using it from Claude Code on the web](#using-it-from-claude-code-on-the-web)｜[Security self-check](#security-self-check-recommended-before-logging-in)｜[Features](#features)｜[Running on your own computer](#running-on-your-own-computer)｜[Security notes](#security-notes)｜[Technical reference](docs/reference.en.md)｜[Security policy](SECURITY.md)
+**Jump to**: [Install](#using-it-from-claude-code-on-the-web)｜[How it works](#how-it-works)｜[Make it your own](#make-it-your-own)｜[Safety](#safety-check)｜[Technical reference](docs/reference.en.md)
 
 ## Using it from Claude Code on the web
 
-No computer of your own needed: in a cloud session on [claude.ai/code](https://claude.ai/code), Claude finds chats, reads messages, and drafts replies for you (every message is sent only after you confirm it).
+**You need**: a computer with Chrome, a paid Claude account ([which plans work](https://code.claude.com/docs/en/claude-code-on-the-web)), and [Claude in Chrome](https://claude.com/claude-in-chrome) installed. No GitHub account yet? No problem: you'll be walked through signing up.
 
-1. **Fork** this repo to your GitHub account.
-2. On [claude.ai/code](https://claude.ai/code), start a new session with your fork as the repository (if it is not listed, follow the prompt to grant the Claude GitHub App access to it), and send a message such as "Set up LINE for me".
-3. Installation is automatic. If the cloud environment does not allow LINE yet (a new account's default environment does not), Claude walks you through creating one (about a minute); pick that environment for later sessions.
-4. When Claude sends you a QR code, show it on a **computer** with claude.ai open and scan the screen with LINE on your phone (LINE does not accept a phone screenshot or an image picked from the album for login); if a PIN appears, enter it on your phone.
+**Why copy it to your own GitHub**: so you can change how Claude works for you, and decide for yourself when to update. When the author changes the code, nothing changes on your side until you click "Sync fork", so nothing gets swapped out behind your back. Your copy is public, but your LINE login and messages never go into it; they stay only on the cloud computer for that conversation.
 
-You do not need to scan again within the same session; each new session requires one scan.
-
-**Updating**: click **Sync fork** on your fork's GitHub page; in a session that is already open, send "Update to the latest version". See [docs/cloud.md (Updating)](docs/cloud.md#更新到新版).
-
-**Have the Claude in Chrome extension?** Paste this into it to do steps 1–3 automatically:
+**1. Install**: paste this into Claude in Chrome.
 
 ```text
-Please set up Unofficial LINE Claude Assistant for me, and tell me before each confirming click:
-1. Open https://github.com/LightChang/unofficial-line-claude-assistant, click Fork, and create it under my GitHub account without renaming it.
-2. Open https://claude.ai/code and choose "Add environment" from the environment menu below the input box.
-3. Name it line-assistant; under Repositories click Add and add my new fork unofficial-line-claude-assistant (if it is missing, follow the prompt to grant the Claude GitHub App access).
-4. Under Network access choose Limited, put these four lines in Allowed domains, check "Allow package managers", and click Done:
+Please install Unofficial LINE Claude Assistant for me. Tell me before every click that confirms something. Whenever an email, password, verification code, or "are you human" check comes up, stop and let me fill it in myself.
+1. Open https://github.com. If I have no account, open https://github.com/signup and let me sign up; if I'm not signed in, let me sign in.
+2. Open https://github.com/LightChang/unofficial-line-claude-assistant and check the list next to the Fork button to see whether I've already copied it. If I have, use that copy, and if the page says it's behind, click "Sync fork" to update it. If I haven't, click "Fork" to copy it to my GitHub, keeping the same name.
+3. Open https://claude.ai/code. If it asks me to connect GitHub, follow the screen; for access, choose "Only select repositories" and tick only the unofficial-line-claude-assistant I just copied.
+4. Open the environment menu. If there's already a line-assistant environment, skip to step 7. Otherwise choose "Add environment", name it line-assistant, and add unofficial-line-claude-assistant under repositories.
+5. Under network access choose "Limited", paste these four lines into allowed domains, tick "Allow package managers", and click "Done":
 *.line-apps.com
 *.line.naver.jp
 *.line.me
 *.line-scdn.net
-5. Leave environment variables empty and click "Add environment".
+6. Leave environment variables empty and click "Add environment".
+7. Start a new conversation with the line-assistant environment and the unofficial-line-claude-assistant repository, and send "Set up LINE for me". Once Claude starts answering you're done; I'll take it from there.
 ```
 
-Then start a new session on claude.ai/code with the `line-assistant` environment and your fork, send "Set up LINE for me", and continue with step 4.
+**2. Log in to LINE**: Claude sends you a QR code. Scan the one on your **computer screen** with LINE on your phone (a screenshot won't work). If a PIN shows up, type it into your phone. We suggest doing the [safety check](#safety-check) before you scan.
 
-Details, caveats, and advanced settings: [docs/cloud.md](docs/cloud.md) (Traditional Chinese).
+**After that**: open a new conversation at claude.ai/code and pick the `line-assistant` environment. Each new conversation needs one QR scan. When there's a new version, click "Sync fork" on the copy in your GitHub.
 
-## Security self-check (recommended before logging in)
+No Claude in Chrome, or want to set it up step by step yourself? See [this guide](docs/cloud.md) (in Chinese).
 
-This project touches your LINE account, so do not rely on this README alone. After the session starts and **before you scan the QR code**, send this to Claude so it inspects the code itself:
+## How it works
+
+```mermaid
+flowchart LR
+    GitHub["GitHub<br/>your copy"] -->|code and rules| Session
+    subgraph Session["Claude cloud computer"]
+        Claude["Claude"] <-->|read and send messages| Service["LINE connector"]
+    end
+    Service <-->|LINE only| LINE["LINE"]
+```
+
+- **GitHub** holds the code and the rules Claude follows. The cloud computer runs the copy in your GitHub.
+- **Claude cloud computer**: Claude and the LINE connector run on the same cloud computer, and Claude reads and sends messages through the connector. Apart from the sites needed for installing, it can only reach LINE.
+- **LINE**: the connector logs in with your LINE account, and messages go through LINE as usual.
+- Messages Claude reads are sent to Anthropic for processing. If there's a chat you don't want Claude to see, don't ask it to read that one.
+
+## Make it your own
+
+To change how Claude does things, just tell it in the conversation, for example "no emoji in replies" or "every day, start by listing messages I haven't answered". Ask it to save the change to your GitHub; it gives you a link, you open it and click "Merge pull request", and new conversations from then on follow the new way.
+
+Your copy is public, so don't put group names, people's names, or other private details in the rules. And don't remove rules that protect you, such as "show me every message before sending".
+
+## Safety check
+
+This project touches your LINE account, so don't just take the instructions' word for it. Once the conversation is open and **before you scan the QR code**, send this to Claude:
 
 ```text
-Before I log in to LINE, please inspect this repo with your own tools instead of quoting the README:
-1. Which URLs do src, web, scripts, .claude/settings.json and package.json connect to? Apart from LINE's domains and local 127.0.0.1, is any data sent anywhere else?
-2. Can session.json (login data), message contents, the QR code or the PIN end up in logs, files, git, or anywhere else?
-3. What do the SessionStart hook (scripts/cloud-start.sh) and the npm install actually run? Do any dependencies have install scripts?
-4. Are all dependency versions pinned? Run npm audit: are there any high or critical advisories?
-5. What did the recent commits change, and does anything look suspicious?
-List any problems with evidence; if there are none, say which files you checked and which commands you ran.
+Before I log in to LINE, check this project's code for real, not just its instructions:
+1. Which websites does it send data to? Apart from LINE and this computer itself, does anything go anywhere else?
+2. Could my LINE login, my messages, the QR code, or the PIN be saved, uploaded, or sent anywhere else?
+3. What does the install program that runs at the start of every conversation actually do?
+4. Are the outside components it uses pinned to fixed versions? Do any have known serious security holes?
+5. What changed recently? Anything suspicious?
+If you find problems, list them with evidence. If not, tell me which files you checked and what checks you ran.
 ```
 
-A second layer of protection: an environment set up as in "Using it from Claude Code on the web" only allows LINE's domains and package managers, which greatly narrows where code can connect. It is not full isolation: the package-manager defaults also include cloud storage and GitHub domains, and the Anthropic API and any MCP connectors you enable are not restricted by that list. Report problems privately as described in [SECURITY.md](SECURITY.md).
+## Safety notes
 
-## Features
-
-- **Claude as your operator**: find chats, read recent messages, watch for new messages (by default reporting only direct messages and messages that @mention you or @All), and draft replies that are sent only after you confirm. Reading never sends read receipts.
-- **Web client**: QR login, chat and friend lists, live and historical messages, sending text/images/videos/stickers, inline display of received images/GIFs/videos/voice messages, read and unread status, @mentions, replies, reactions, unsending, message search, desktop notifications, a mobile layout, and PWA installation.
-- **Bot API** (`/api/ws`, off by default) and a **terminal CLI**.
-
-See the [technical reference](docs/reference.en.md) for detailed behavior and limits.
-
-## Running on your own computer
-
-Requires Node.js **≥ 22** and npm.
-
-```sh
-git clone https://github.com/<your-account>/unofficial-line-claude-assistant.git
-cd unofficial-line-claude-assistant
-./linejs.sh start        # Windows: .\linejs.ps1 start; runs in the foreground, so use another terminal for the commands below; installs and builds automatically when needed
-```
-
-Open `http://127.0.0.1:3789`, click 「產生登入 QR code」 (Generate login QR code), scan it with LINE on your phone, and enter the PIN shown on the page.
-
-```sh
-./linejs.sh stop         # stop the service
-./linejs.sh restart      # restart
-./linejs.sh login        # log in with a QR code shown in the terminal (service must be running)
-./linejs.sh logout       # log out and delete local login data
-./linejs.sh help         # show usage
-```
-
-Claude Code on your computer can also operate LINE through `node scripts/agent.mjs`; see [CLAUDE.md](CLAUDE.md) (in Chinese) for the rules. Configuration, the bot API, and the CLI are covered in the [technical reference](docs/reference.en.md).
-
-## Security notes
-
-- `session.json` (login data) is a credential for your entire LINE account: keep it at mode `600`, never commit or share it.
-- Once the bot API is enabled, `config.yaml` contains a plaintext token; never commit or share it either.
-- The service listens only on `127.0.0.1` by default. The web interface has no password, so changing the listen address lets anyone who can reach it operate your LINE account.
-- See [docs/cloud.md](docs/cloud.md) (in Chinese) for cloud caveats and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
-
-## Development and licensing
-
-See [AGENTS.md](AGENTS.md) (in Chinese) for engineering and security rules.
-
-This project is a modified version of [LINE.js](https://github.com/JS-PACKAGE/LINE.js), licensed under **Apache-2.0** as specified by the root [LICENSE](LICENSE); see [NOTICE](NOTICE) for the changes. The packages **@evex/linejs** and **@evex/linejs-types** are licensed under **MIT**, independently of this work; see the [upstream license](https://github.com/evex-dev/linejs/blob/v3.5.0/LICENSE). No npm/JSR package is published.
+- Your LINE login is as good as your LINE account itself. Never give it to anyone.
+- The cloud computer can only reach LINE and the sites needed for installing, but it isn't completely sealed off: those sites include GitHub and others, and Claude itself and any other connectors you turned on in Claude (like Gmail) aren't limited by this.
+- If you find a problem, please report it privately as described in the [security policy](SECURITY.md).

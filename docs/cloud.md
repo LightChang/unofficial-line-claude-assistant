@@ -6,10 +6,10 @@
 
 ## 第一次設定
 
-最省事的做法：fork 之後直接開 session，Claude 會帶你做完。三種方式擇一：
+三種方式擇一：
 
+- **Claude in Chrome 一次做完（建議，不會用 GitHub 也可以）**：把 [README〈用 Claude Code 雲端使用〉](../README.md#用-claude-code-雲端使用)裡的指令貼給擴充功能。它會帶你註冊或登入 GitHub、fork、授權 Claude GitHub App、建立下面的環境，最後開好新 session 並傳出「幫我設定 LINE」。需要輸入 Email、密碼、驗證碼時它會停下來讓你自己填。
 - **讓 Claude 帶**：fork 後到 claude.ai/code 開新 session、存放庫選你的 fork，傳「幫我設定 LINE」。預設環境允許 npm，安裝會成功；但連不到 LINE，Claude 會偵測到並一步步帶你建立下面的環境。
-- **Claude in Chrome 自動設定**：把 [README](../README.md#用-claude-code-雲端使用) 裡的設定指令貼給擴充功能；做完後開新 session，環境選 `line-assistant`。
 - **自己設定**：照下面三步。
 
 ### 1. Fork 這個 repo
@@ -18,7 +18,7 @@
 
 ### 2. 讓 Claude 讀得到你的 fork
 
-在 claude.ai/code 選存放庫時找不到你的 fork，就依畫面提示安裝 [Claude GitHub App](https://github.com/apps/claude) 並授權給它。
+在 claude.ai/code 選存放庫時找不到你的 fork，就依畫面提示安裝 [Claude GitHub App](https://github.com/apps/claude) 並授權給它。授權時選「Only select repositories」，只勾這個 fork 就好，不用授權全部存放庫。
 
 ### 3. 建立雲端環境
 

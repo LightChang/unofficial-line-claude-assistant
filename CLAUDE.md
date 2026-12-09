@@ -43,7 +43,7 @@
    3. 「網路存取」（Network access）選「受限」（Limited）；「允許的網域」（Allowed domains）貼上這四行（放在 code block 讓使用者複製）：`*.line-apps.com`、`*.line.naver.jp`、`*.line.me`、`*.line-scdn.net`；勾「允許套件管理工具」（Allow package managers）；按「完成」。
    4. 環境變數不用填，按「新增環境」。
    5. 開一個新 session，環境選 `line-assistant`（或「自動」），再傳一次訊息；這個 session 可以結束了。
-   使用者有 Claude in Chrome 擴充功能的話，也可以請他把 README〈用 Claude Code 雲端使用〉裡的設定指令貼給擴充功能代做，但先刪掉第 1 步（已經 fork 過）；做完後照上面第 5 步開新 session。
+   使用者有 Claude in Chrome 擴充功能的話，也可以請他把 README〈用 Claude Code 雲端使用〉裡的安裝指令整段貼給擴充功能代做（已經 fork 過的步驟它會自己跳過）；它最後會自己開好新 session 並傳出「幫我設定 LINE」，這個 session 可以結束。
 3. **QR 登入**：
    - 用 Monitor 或背景執行 `node scripts/agent.mjs login /tmp/line-qr.png`。
    - 輸出 `qr` → 用 SendUserFile 傳圖片，並說明：要在**電腦**上打開這個 session 顯示 QR，用手機 LINE 掃電腦螢幕；手機截圖或從相簿選圖 LINE 不接受。使用者正在用手機看時，請他先到電腦打開同一個 session 再掃。QR 約 3 分鐘有效。
