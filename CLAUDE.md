@@ -8,7 +8,7 @@
 |---|---|
 | `status` | 是否已登入、帳號名稱、聊天室數 |
 | `chats [關鍵字]` | 找聊天室（`chatId`、種類、未讀、名稱、最後一則預覽），依最近活動排序 |
-| `history <chatId> [筆數]` | 讀最近訊息（預設 20、最多 100），舊到新 |
+| `history <chatId> [筆數] [--before <位置>]` | 讀最近訊息（每頁預設 20、最多 100），舊到新；還有更早的訊息時最後一行是 `{"more":true,"before":…}`，把 `before` 原樣帶進 `--before` 讀前一頁。社群（OpenChat）的舊訊息 LINE 只保留一段時間 |
 | `send <chatId> --file <草稿檔> [--reply <messageId>] --preview` | 發送前的預覽：聊天室、`kind`、被回覆的訊息、草稿全文與確認碼 `confirm`；不送出 |
 | `send <chatId> --file <草稿檔> [--reply <messageId>] --confirm <confirm>` | 送出；聊天室、回覆對象與全文必須和預覽一模一樣，否則拒絕。輸出 `sent` 與實際送出的 `text` |
 | `watch [--important]` | 持續輸出別人傳來的新訊息，`--important` 只輸出重要訊息（見下方規則）；用 Monitor 執行。服務重啟時會自己重連（輸出 `reconnected`，中斷期間的訊息用 `history` 補看）；Monitor 到期就重新接上。輸出 `lineConnection: "reconnecting"` 表示 LINE 連線中斷、`signedIn: false` 表示已被登出，都要告訴使用者 |

@@ -5,6 +5,9 @@
 //
 //   node scripts/agent.mjs chats [關鍵字]              列出聊天室（id、種類、未讀、名稱），依最近活動排序
 //   node scripts/agent.mjs history <chatId> [筆數]     讀最近的訊息（預設 20、最多 100），舊到新
+//   node scripts/agent.mjs history <chatId> [筆數] --before <位置>
+//                                                     讀更早的一頁：<位置> 是上一頁最後一行 {"more":true,"before":…} 給的值
+//                                                     還有更早的訊息時，最後多印一行 {"more": true, "before": <位置>}
 //   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --preview
 //                                                     發送前的預覽：聊天室、種類、被回覆的訊息與草稿全文，外加確認碼；不送出、不刪檔
 //   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --confirm <確認碼>
@@ -283,7 +286,7 @@ function requireChat(state, chatId) {
 
 const [command, ...args] = process.argv.slice(2);
 if (!["chats", "history", "send", "watch", "status", "login"].includes(command)) {
-  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] | send <chatId> --file <草稿檔> [--reply <messageId>] (--preview | --confirm <確認碼>) | watch [--important] | status | login <qr.png>");
+  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] [--before <位置>] | send <chatId> --file <草稿檔> [--reply <messageId>] (--preview | --confirm <確認碼>) | watch [--important] | status | login <qr.png>");
   process.exit(2);
 }
 
@@ -347,16 +350,21 @@ try {
       }));
     }
   } else if (command === "history") {
-    const [chatId, count] = args;
+    const { options, positional } = parseOptions(args, ["--before"], []);
+    const [chatId, count, ...extra] = positional;
+    if (extra.length) fail("用法：history <chatId> [筆數] [--before <位置>]");
     requireChat(state, chatId);
     const limit = Math.min(100, Math.max(1, Number.parseInt(count ?? "20", 10) || 20));
+    // A page position is "<time>:<message id>", exactly as the previous page's last line gave it.
+    if (options.before !== undefined && !/^\d{1,20}:\d{1,24}$/.test(options.before)) fail("--before 的值不對：請照上一頁最後一行 before 給的值原樣填。");
     const id = requestId();
     const waiting = connection.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 60_000);
-    connection.send({ type: "history:fetch", requestId: id, chatId, limit });
+    connection.send({ type: "history:fetch", requestId: id, chatId, limit, ...(options.before ? { before: options.before } : {}) });
     const page = await waiting;
     const name = nameOf(state, chatId);
     const me = await myIdIn(connection, chatId);
     for (const message of page.messages) console.log(JSON.stringify(messageLine(message, name, me)));
+    if (page.hasMore && typeof page.cursor === "string") console.log(JSON.stringify({ more: true, before: page.cursor }));
   } else if (command === "send") {
     const { options, positional } = parseOptions(args, ["--file", "--reply", "--confirm"], ["--preview"]);
     const [chatId, ...extra] = positional;

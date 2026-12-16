@@ -153,6 +153,25 @@ test("history: oldest first, with what makes a message important, and at most 10
   assert.equal((await run(dir, ["history", "nope"])).code, 1);
 });
 
+test("history: --before reads an older page and the last line says where the next one starts", async (t) => {
+  const { fake, dir } = await setup(t, { behave: (frame, ws) => {
+    if (frame.type !== "history:fetch") return;
+    const older = frame.before === "2:22";
+    const messages = (older ? [["h1", 1]] : [["h2", 2], ["h3", 3]]).map(([messageId, createdAt]) => ({ messageId, channelId: "g1", senderId: "u3", senderName: "B", text: messageId, createdAt }));
+    ws.send(JSON.stringify({ type: "history", requestId: frame.requestId, chatId: "g1", messages, hasMore: !older, ...(older ? {} : { cursor: "2:22" }) }));
+    return "handled";
+  } });
+  const first = await run(dir, ["history", "g1", "2"]);
+  assert.equal(first.code, 0, first.stderr);
+  assert.deepEqual(first.lines.map((line) => line.messageId ?? line.before), ["h2", "h3", "2:22"]);
+  assert.equal(first.lines.at(-1).more, true);
+  const second = await run(dir, ["history", "g1", "2", "--before", first.lines.at(-1).before]);
+  assert.equal(second.code, 0, second.stderr);
+  assert.deepEqual(second.lines.map((line) => line.messageId), ["h1"]);
+  assert.equal(fake.received.filter((frame) => frame.type === "history:fetch").at(-1).before, "2:22");
+  assert.equal((await run(dir, ["history", "g1", "--before", "not-a-cursor"])).code, 1);
+});
+
 test("send: preview shows target and exact text, confirm sends exactly that and deletes the draft", async (t) => {
   const { fake, dir } = await setup(t);
   const { file, preview: shown } = await preview(t, dir, "c1", `${TRICKY}\n`, ["--reply", "m0"]);
