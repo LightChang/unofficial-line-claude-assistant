@@ -208,6 +208,47 @@ test("image: saves a picture privately, and only a picture that is in the named 
   }
 });
 
+test("react: thumbs up by default, take-back, and only on a message in the named chat", async (t) => {
+  const { fake, dir } = await setup(t, {
+    behave(frame, ws, service) {
+      if (frame.type !== "message:react") return undefined;
+      if (frame.reaction === "SAD") { ws.send(JSON.stringify({ type: "error", requestId: frame.requestId, code: "REACT_FAILED", message: "no" })); return "handled"; }
+      const message = service.messages.find((entry) => entry.messageId === frame.messageId);
+      message.reactions = frame.reaction ? { counts: { [frame.reaction]: 1 }, mine: frame.reaction } : undefined;
+      ws.send(JSON.stringify({ type: "message:reactions", chatId: frame.chatId, messageId: frame.messageId, ...(message.reactions ? { reactions: message.reactions } : {}) }));
+      return "handled";
+    },
+  });
+  const message = { channelId: "c1", senderId: "u2", senderName: "Amy", createdAt: Date.now() };
+  fake.messages = [{ ...message, messageId: "1", text: "thanks" }, { ...message, messageId: "2", text: "gone", unsent: true }];
+  const reactions = () => fake.received.filter((frame) => frame.type === "message:react");
+
+  const liked = await run(dir, ["react", "c1", "1"]);
+  assert.equal(liked.code, 0, liked.stderr);
+  assert.equal(liked.lines[0].reacted, true);
+  assert.equal(liked.lines[0].reaction, "NICE");
+  assert.equal(liked.lines[0].text, "thanks");
+  assert.equal((await run(dir, ["react", "c1", "1"])).lines[0].reacted, true);
+  assert.equal(reactions().length, 1, "an unchanged reaction is not sent again");
+
+  const undone = await run(dir, ["react", "c1", "1", "--undo"]);
+  assert.equal(undone.code, 0, undone.stderr);
+  assert.equal(reactions().at(-1).reaction, null);
+
+  const failed = await run(dir, ["react", "c1", "1", "SAD"]);
+  assert.equal(failed.code, 1);
+  assert.equal(failed.lines[0].reacted, "unknown");
+
+  const before = reactions().length;
+  for (const args of [["g1", "1"], ["c1", "2"], ["c1", "9"], ["c1", "1", "THUMB"], ["c1", "1", "NICE", "--undo"]]) {
+    const refused = await run(dir, ["react", ...args]);
+    assert.notEqual(refused.code, 0, args.join(" "));
+    assert.equal(refused.stdout, "");
+  }
+  assert.equal(reactions().length, before);
+  assert.equal(fake.sent().length, 0);
+});
+
 test("send: preview shows target and exact text, confirm sends exactly that and deletes the draft", async (t) => {
   const { fake, dir } = await setup(t);
   const { file, preview: shown } = await preview(t, dir, "c1", `${TRICKY}\n`, ["--reply", "m0"]);

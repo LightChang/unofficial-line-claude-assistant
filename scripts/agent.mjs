@@ -10,6 +10,8 @@
 //                                                     還有更早的訊息時，最後多印一行 {"more": true, "before": <位置>}
 //   node scripts/agent.mjs image <chatId> <messageId> [--before <位置>]
 //                                                     把一則圖片訊息存成私有暫存檔並印出路徑（在最近 100 則裡找；更早的用 --before）
+//   node scripts/agent.mjs react <chatId> <messageId> [表情 | --undo] [--before <位置>]
+//                                                     對一則訊息按表情（預設 NICE＝👍；對方會看到），--undo 收回自己按的
 //   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --preview
 //                                                     發送前的預覽：聊天室、種類、被回覆的訊息與草稿全文，外加確認碼；不送出、不刪檔
 //   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --confirm <確認碼>
@@ -311,6 +313,9 @@ function requireChat(state, chatId) {
   if (!state.channels.some((channel) => channel.channelId === chatId)) fail(`找不到聊天室 ${chatId}（先用 chats 查）。`);
 }
 
+/** LINE's six predefined reactions, the only ones the service accepts. */
+const REACTIONS = ["NICE", "LOVE", "FUN", "AMAZING", "SAD", "OMG"];
+
 async function fetchPage(chatId, limit, before) {
   // A page position is "<time>:<message id>", exactly as the previous page's last line gave it.
   if (before !== undefined && !/^\d{1,20}:\d{1,24}$/.test(before)) fail("--before 的值不對：請照上一頁最後一行 before 給的值原樣填。");
@@ -321,8 +326,8 @@ async function fetchPage(chatId, limit, before) {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (!["chats", "history", "image", "send", "watch", "status", "login"].includes(command)) {
-  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] [--before <位置>] | image <chatId> <messageId> [--before <位置>] | send <chatId> --file <草稿檔> [--reply <messageId>] (--preview | --confirm <確認碼>) | watch [--important] | status | login <qr.png>");
+if (!["chats", "history", "image", "react", "send", "watch", "status", "login"].includes(command)) {
+  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] [--before <位置>] | image <chatId> <messageId> [--before <位置>] | react <chatId> <messageId> [表情 | --undo] [--before <位置>] | send <chatId> --file <草稿檔> [--reply <messageId>] (--preview | --confirm <確認碼>) | watch [--important] | status | login <qr.png>");
   process.exit(2);
 }
 
@@ -410,6 +415,34 @@ try {
     clearPath(file);
     writeFileSync(file, bytes, { mode: 0o600, flag: "wx" });
     console.log(JSON.stringify({ ...messageLine(message, nameOf(state, chatId)), image: file }));
+  } else if (command === "react") {
+    const { options, positional } = parseOptions(args, ["--before"], ["--undo"]);
+    const [chatId, messageId, kind, ...extra] = positional;
+    if (extra.length || !/^\d{1,24}$/.test(messageId ?? "") || (options.undo ? kind !== undefined : !REACTIONS.includes(kind ?? "NICE"))) {
+      fail(`用法：react <chatId> <messageId> [${REACTIONS.join("|")} | --undo] [--before <位置>]（messageId 照 history 或 watch 的輸出填）`);
+    }
+    const reaction = options.undo ? null : kind ?? "NICE";
+    requireChat(state, chatId);
+    // Looked up in the named chat, so the reaction lands on the message shown in the output. It also makes the service
+    // hold the message, which it requires.
+    const message = (await fetchPage(chatId, 100, options.before)).messages.find((entry) => entry.messageId === messageId);
+    if (!message) fail("在這一頁（最多 100 則）找不到這則訊息；更早的訊息請用 --before 指定 history 給的位置。");
+    if (message.unsent || message.contentType === "CHATEVENT") fail("這則訊息已收回或是系統訊息，不能按表情。");
+    const result = { reaction, ...messageLine(message, nameOf(state, chatId)) };
+    // The service answers nothing when there is nothing to change.
+    if ((message.reactions?.mine ?? null) === reaction) {
+      console.log(JSON.stringify({ reacted: true, ...result, note: "原本就是這樣，沒有變更" }));
+      process.exit(0);
+    }
+    const id = requestId();
+    const waiting = connection.until(Object.assign((frame) => frame.type === "message:reactions" && frame.chatId === chatId
+      && frame.messageId === messageId && (frame.reactions?.mine ?? null) === reaction, { requestId: id }), 30_000);
+    connection.send({ type: "message:react", requestId: id, chatId, messageId, reaction });
+    try { await waiting; } catch (error) {
+      console.log(JSON.stringify({ reacted: "unknown", ...result, error: error.message, note: "沒有收到成功的回應，可能沒按到。不要自行重試；告訴使用者" }));
+      process.exit(1);
+    }
+    console.log(JSON.stringify({ reacted: true, ...result }));
   } else if (command === "send") {
     const { options, positional } = parseOptions(args, ["--file", "--reply", "--confirm"], ["--preview"]);
     const [chatId, ...extra] = positional;
