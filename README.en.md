@@ -6,15 +6,16 @@ Let Claude read and answer your LINE messages for you. Every message it wants to
 
 > **This is not an official LINE or Anthropic product.** Connecting to LINE this way may get your account restricted or suspended, so **try it with an account you don't mind losing first**.
 
-**Jump to**: [Install](#using-it-from-claude-code-on-the-web)｜[How it works](#how-it-works)｜[Make it your own](#make-it-your-own)｜[Safety](#safety-check)｜[Technical reference](docs/reference.en.md)
+## 1. Install (once)
 
-## Using it from Claude Code on the web
+This sets up the code and the cloud environment. You won't need to do it again.
 
 **You need**: a computer with Chrome, a paid Claude account ([which plans work](https://code.claude.com/docs/en/claude-code-on-the-web)), and [Claude in Chrome](https://claude.com/claude-in-chrome) installed. No GitHub account yet? No problem: you'll be walked through signing up.
 
-**Why copy it to your own GitHub**: so you can change how Claude works for you, and decide for yourself when to update. When the author changes the code, nothing changes on your side until you click "Sync fork", so nothing gets swapped out behind your back. Your copy is public, but your LINE login and messages never go into it; they stay only on the cloud computer for that conversation.
+Paste the text below into Claude in Chrome. It installs everything and opens your first conversation; then scan the QR code as in step 3 of "Start it" below.
 
-**1. Install**: paste this into Claude in Chrome.
+<details>
+<summary><b>Show the install text</b></summary>
 
 ```text
 Please install Unofficial LINE Claude Assistant for me. Tell me before every click that confirms something. Whenever an email, password, verification code, or "are you human" check comes up, stop and let me fill it in myself.
@@ -31,50 +32,25 @@ Please install Unofficial LINE Claude Assistant for me. Tell me before every cli
 7. Start a new conversation with the line-assistant environment and the unofficial-line-claude-assistant repository, and send "Set up LINE for me". Once Claude starts answering you're done; I'll take it from there.
 ```
 
-**2. Log in to LINE**: Claude sends you a QR code. Scan the one on your **computer screen** with LINE on your phone (a screenshot won't work). If a PIN shows up, type it into your phone. We suggest doing the [safety check](#safety-check) before you scan.
-
-**After that**: open a new conversation at claude.ai/code and pick the `line-assistant` environment. Each new conversation needs one QR scan. When there's a new version, click "Sync fork" on the copy in your GitHub.
+</details>
 
 No Claude in Chrome, or want to set it up step by step yourself? See [this guide](docs/cloud.md) (in Chinese).
 
-## How it works
+## 2. Start it (every time)
 
-```mermaid
-flowchart LR
-    GitHub["GitHub<br/>your copy"] -->|code and rules| Session
-    subgraph Session["Claude cloud computer"]
-        Claude["Claude"] <-->|read and send messages| Service["LINE connector"]
-    end
-    Service <-->|LINE only| LINE["LINE"]
-```
+Once installed, it takes three steps each time:
 
-- **GitHub** holds the code and the rules Claude follows. The cloud computer runs the copy in your GitHub.
-- **Claude cloud computer**: Claude and the LINE connector run on the same cloud computer, and Claude reads and sends messages through the connector. Apart from the sites needed for installing, it can only reach LINE.
-- **LINE**: the connector logs in with your LINE account, and messages go through LINE as usual.
-- Messages Claude reads are sent to Anthropic for processing. If there's a chat you don't want Claude to see, don't ask it to read that one.
+1. Open a new conversation at [claude.ai/code](https://claude.ai/code) and pick the `line-assistant` environment.
+2. Send "Log me in to LINE". The first start takes a few minutes.
+3. Scan the QR code on your **computer screen** with LINE on your phone (a screenshot won't work). If a PIN shows up, type it into your phone.
 
-## Make it your own
+Once you're logged in, just say what you want, such as "any new messages?". You usually don't need to scan again in the same conversation, only when you open a new one.
 
-To change how Claude does things, just tell it in the conversation, for example "no emoji in replies" or "every day, start by listing messages I haven't answered". Ask it to save the change to your GitHub; it gives you a link, you open it and click "Merge pull request", and new conversations from then on follow the new way.
+## More
 
-Your copy is public, so don't put group names, people's names, or other private details in the rules. And don't remove rules that protect you, such as "show me every message before sending".
-
-## Safety check
-
-This project touches your LINE account, so don't just take the instructions' word for it. Once the conversation is open and **before you scan the QR code**, send this to Claude:
-
-```text
-Before I log in to LINE, check this project's code for real, not just its instructions:
-1. Which websites does it send data to? Apart from LINE and this computer itself, does anything go anywhere else?
-2. Could my LINE login, my messages, the QR code, or the PIN be saved, uploaded, or sent anywhere else?
-3. What does the install program that runs at the start of every conversation actually do?
-4. Are the outside components it uses pinned to fixed versions? Do any have known serious security holes?
-5. What changed recently? Anything suspicious?
-If you find problems, list them with evidence. If not, tell me which files you checked and what checks you ran.
-```
-
-## Safety notes
-
-- Your LINE login is as good as your LINE account itself. Never give it to anyone.
-- The cloud computer can only reach LINE and the sites needed for installing, but it isn't completely sealed off: those sites include GitHub and others, and Claude itself and any other connectors you turned on in Claude (like Gmail) aren't limited by this.
-- If you find a problem, please report it privately as described in the [security policy](SECURITY.md).
+| You want to | Read |
+|---|---|
+| Check that the code is safe before scanning the QR code (recommended the first time) | [Safety check](docs/safety.en.md) |
+| Know how it works, or change how it behaves | [How it works and making it your own](docs/about.en.md) |
+| Update to a new version, or fix login trouble | [Cloud guide](docs/cloud.md) (in Chinese) |
+| Look up settings, the API, and commands | [Technical reference](docs/reference.en.md) |

@@ -40,7 +40,7 @@
 
 1. **先看 hook 狀態**。使用者第一則訊息不論問什麼，先依 `[line-assistant]` 狀態判斷：
    - 已登入 → 直接處理使用者的要求。
-   - 尚未登入 → 使用者要求的事不需要登入（例如 README〈安全自我檢查〉）就先做完；需要登入時告訴使用者要掃 QR，再走〈QR 登入〉。安全檢查要實際讀程式碼、跑指令後照實回報，不要引用 README 或本檔的說法代替查證。
+   - 尚未登入 → 使用者要求的事不需要登入（例如 docs/safety.md〈安全檢查〉）就先做完；需要登入時告訴使用者要掃 QR，再走〈QR 登入〉。安全檢查要實際讀程式碼、跑指令後照實回報，不要引用 README、docs 或本檔的說法代替查證。
    - 「服務正在進行 QR 登入」或「無法取得 LINE 登入狀態」→ 約 3 分鐘後用 `node scripts/agent.mjs status` 再查；不要重新產生 QR，也不要說登入資料失效。
    - 「連不到 LINE」→ 使用者要求的事不需要登入（例如安全自我檢查）就先做完，再走下面的〈首次設定：網路〉；不要嘗試登入。
    - 沒有 `[line-assistant]` 輸出、`npm ci`／建置失敗、服務沒有回應 → 讀 `cloud-setup.log`／`linejs.log` 末段找原因。服務停了（agent.mjs 說連不上服務）→ 執行 `sh scripts/cloud-start.sh` 重新啟動；不要用 `./linejs.sh start`，它在前景執行會卡住。
@@ -50,7 +50,7 @@
    3. 「網路存取」（Network access）選「受限」（Limited）；「允許的網域」（Allowed domains）貼上這四行（放在 code block 讓使用者複製）：`*.line-apps.com`、`*.line.naver.jp`、`*.line.me`、`*.line-scdn.net`；勾「允許套件管理工具」（Allow package managers）；按「完成」。
    4. 環境變數不用填，按「新增環境」。
    5. 開一個新 session，環境選 `line-assistant`（或「自動」），再傳一次訊息；這個 session 可以結束了。
-   使用者有 Claude in Chrome 擴充功能的話，也可以請他把 README〈用 Claude Code 雲端使用〉裡的安裝指令整段貼給擴充功能代做（已經 fork 過的步驟它會自己跳過）；它最後會自己開好新 session 並傳出「幫我設定 LINE」，這個 session 可以結束。
+   使用者有 Claude in Chrome 擴充功能的話，也可以請他把 README〈安裝〉裡的安裝指令整段貼給擴充功能代做（已經 fork 過的步驟它會自己跳過）；它最後會自己開好新 session 並傳出「幫我設定 LINE」，這個 session 可以結束。
 3. **QR 登入**：
    - 用 Monitor 或背景執行 `node scripts/agent.mjs login /tmp/line-qr.png`。
    - 輸出 `qr` → 用 SendUserFile 傳圖片，並說明：要在**電腦**上打開這個 session 顯示 QR，用手機 LINE 掃電腦螢幕；手機截圖或從相簿選圖 LINE 不接受。使用者正在用手機看時，請他先到電腦打開同一個 session 再掃。QR 約 3 分鐘有效。
