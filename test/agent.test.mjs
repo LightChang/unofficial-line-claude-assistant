@@ -36,9 +36,19 @@ async function fakeService(t, { auth = "ready", channels = [{ channelId: "c1", k
     auth, // what the next connection is told: ready, idle or authenticating
     refuseUpgrade: undefined, // (n) => true to drop the nth upgrade
     onConnect: undefined, // (ws, n) => void
+    media: {}, // media id => { mime, bytes }, served only with the browser cookie
   };
   const wss = new WebSocketServer({ noServer: true });
-  const server = createServer((req, res) => { res.setHeader("set-cookie", "s=1; HttpOnly"); res.end("ok"); });
+  const server = createServer((req, res) => {
+    if (req.url.startsWith("/media/")) {
+      const found = req.headers.cookie === "s=1" ? fake.media[req.url.slice("/media/".length)] : undefined;
+      res.writeHead(found ? 200 : 404, found ? { "content-type": found.mime } : {});
+      res.end(found?.bytes);
+      return;
+    }
+    res.setHeader("set-cookie", "s=1; HttpOnly");
+    res.end("ok");
+  });
   server.on("upgrade", (req, socket, head) => {
     const n = ++fake.upgrades;
     if (fake.refuseUpgrade?.(n)) { socket.destroy(); return; }
@@ -170,6 +180,32 @@ test("history: --before reads an older page and the last line says where the nex
   assert.deepEqual(second.lines.map((line) => line.messageId), ["h1"]);
   assert.equal(fake.received.filter((frame) => frame.type === "history:fetch").at(-1).before, "2:22");
   assert.equal((await run(dir, ["history", "g1", "--before", "not-a-cursor"])).code, 1);
+});
+
+test("image: saves a picture privately, and only a picture that is in the named chat", async (t) => {
+  const { fake, dir } = await setup(t);
+  const id = `9${Date.now()}`;
+  const picture = (messageId, more = {}) => ({ messageId, channelId: "c1", senderId: "u2", senderName: "Amy", contentType: "IMAGE", mediaId: `msg-${messageId}`, createdAt: 1, ...more });
+  fake.messages = [picture(id), picture("2"), picture("3"), picture("4", { mediaId: undefined, unsent: true }), picture("5", { contentType: "FILE", mediaId: undefined })];
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 255]);
+  fake.media = { [`msg-${id}`]: { mime: "image/png", bytes }, "msg-2": { mime: "text/html", bytes: Buffer.from("<b>") } };
+
+  for (let round = 0; round < 2; round++) { // a second look replaces the file
+    const result = await run(dir, ["image", "c1", id]);
+    assert.equal(result.code, 0, result.stderr);
+    const { image, messageId, from } = result.lines[0];
+    if (round === 0) t.after(() => rm(image, { force: true }));
+    assert.deepEqual([messageId, from], [id, "Amy"]);
+    assert.ok(image.endsWith(`${id}.png`));
+    assert.deepEqual(await readFile(image), bytes);
+    if (process.platform !== "win32") assert.equal((await stat(image)).mode & 0o777, 0o600);
+  }
+  // Another chat's message, not a picture, LINE no longer has it, taken back, a file, and a path instead of an id.
+  for (const args of [["g1", id], ["c1", "2"], ["c1", "3"], ["c1", "4"], ["c1", "5"], ["c1", "../x"]]) {
+    const refused = await run(dir, ["image", ...args]);
+    assert.equal(refused.code, 1, args.join(" "));
+    assert.equal(refused.stdout, "");
+  }
 });
 
 test("send: preview shows target and exact text, confirm sends exactly that and deletes the draft", async (t) => {

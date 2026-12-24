@@ -8,6 +8,8 @@
 //   node scripts/agent.mjs history <chatId> [筆數] --before <位置>
 //                                                     讀更早的一頁：<位置> 是上一頁最後一行 {"more":true,"before":…} 給的值
 //                                                     還有更早的訊息時，最後多印一行 {"more": true, "before": <位置>}
+//   node scripts/agent.mjs image <chatId> <messageId> [--before <位置>]
+//                                                     把一則圖片訊息存成私有暫存檔並印出路徑（在最近 100 則裡找；更早的用 --before）
 //   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --preview
 //                                                     發送前的預覽：聊天室、種類、被回覆的訊息與草稿全文，外加確認碼；不送出、不刪檔
 //   node scripts/agent.mjs send <chatId> --file <草稿檔> [--reply <messageId>] --confirm <確認碼>
@@ -38,6 +40,7 @@ process.chdir(root);
 const argPath = (path) => resolve(invokedFrom, path);
 
 const WAIT_MS = 15_000;
+const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 const WILDCARD = { "0.0.0.0": "127.0.0.1", "::": "::1" };
 
 function fail(message) {
@@ -59,6 +62,27 @@ function fetchCookie(connectHost, hostHeader, port) {
     });
     req.on("timeout", () => req.destroy(new Error("timeout")));
     req.on("error", () => reject(new Error(`連不上服務（http://${hostHeader}）。請先執行 ${process.env.CLAUDE_CODE_REMOTE === "true" ? "sh scripts/cloud-start.sh" : "./linejs.sh start（它在前景常駐：請使用者在另一個終端機執行，不要在這裡跑）"}。`)));
+    req.end();
+  });
+}
+
+/** Downloads one received picture through the service, which decides the type from the bytes themselves. */
+function fetchImage({ connectHost, hostHeader, port, cookie }, mediaId) {
+  return new Promise((resolve, reject) => {
+    const req = request({ host: connectHost, port, path: `/media/${mediaId}`, headers: { Host: hostHeader, Cookie: cookie }, timeout: 60_000 }, (response) => {
+      const extension = IMAGE_TYPES[response.headers["content-type"]];
+      if (response.statusCode !== 200 || !extension) {
+        response.destroy();
+        reject(new Error(response.statusCode === 200 ? "這則訊息的內容不是可以看的圖片。" : "LINE 沒有給這張圖片（可能已過期或暫時無法取得）。"));
+        return;
+      }
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => resolve({ bytes: Buffer.concat(chunks), extension }));
+      response.on("error", () => reject(new Error("下載圖片時連線中斷。")));
+    });
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", () => reject(new Error("下載圖片失敗或逾時。")));
     req.end();
   });
 }
@@ -124,6 +148,7 @@ async function connect(server, { allowSignedOut = false } = {}) {
   if (state.closed) throw new Error("與服務的連線中斷。"); // closed while waiting: callers must not work on a dead connection
   return {
     state,
+    http: { connectHost, hostHeader, port: server.port, cookie },
     send: (frame) => {
       // ws drops a frame sent on a closing socket without a word: refuse, so nothing is taken for sent that never left.
       if (socket.readyState !== WebSocket.OPEN) throw Object.assign(new Error("與服務的連線中斷。"), { code: "NOT_CONNECTED" });
@@ -213,27 +238,29 @@ function clearPath(file) {
 
 // One preview, one send: a confirmation code works once, and only with the random secret its preview stored privately.
 const confirmDir = join(tmpdir(), `line-assistant-confirm-${process.getuid?.() ?? "user"}`);
-function privateConfirmDir() {
-  try { mkdirSync(confirmDir, { mode: 0o700 }); } catch (error) { if (error.code !== "EEXIST") throw error; }
-  const info = lstatSync(confirmDir);
-  if (!info.isDirectory() || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o077)) fail(`${confirmDir} 不是自己私有的資料夾，拒絕使用。`);
-  // Previews nobody confirmed: forget them after a day.
-  for (const name of readdirSync(confirmDir)) {
-    try { if (Date.now() - statSync(join(confirmDir, name)).mtimeMs > 86_400_000) unlinkSync(join(confirmDir, name)); } catch {}
+// Pictures from chats are private too: same kind of folder, same one-day clean-up.
+const imageDir = join(tmpdir(), `line-assistant-image-${process.getuid?.() ?? "user"}`);
+function privateDir(dir) {
+  try { mkdirSync(dir, { mode: 0o700 }); } catch (error) { if (error.code !== "EEXIST") throw error; }
+  const info = lstatSync(dir);
+  if (!info.isDirectory() || (process.getuid && info.uid !== process.getuid()) || (process.platform !== "win32" && info.mode & 0o077)) fail(`${dir} 不是自己私有的資料夾，拒絕使用。`);
+  // Previews nobody confirmed and pictures already looked at: forget them after a day.
+  for (const name of readdirSync(dir)) {
+    try { if (Date.now() - statSync(join(dir, name)).mtimeMs > 86_400_000) unlinkSync(join(dir, name)); } catch {}
   }
-  return confirmDir;
+  return dir;
 }
 const contentOf = (chatId, replyTo, text) => JSON.stringify([chatId, replyTo ?? null, text]);
 function issueConfirm(chatId, replyTo, text) {
   const secret = randomBytes(32).toString("hex");
   const code = createHmac("sha256", secret).update(contentOf(chatId, replyTo, text)).digest("hex").slice(0, 16);
-  writeFileSync(join(privateConfirmDir(), code), secret, { mode: 0o600, flag: "wx" });
+  writeFileSync(join(privateDir(confirmDir), code), secret, { mode: 0o600, flag: "wx" });
   return code;
 }
 /** True only for a code a preview issued for exactly this content; the code is used up either way. */
 function redeemConfirm(code, chatId, replyTo, text) {
   if (!/^[0-9a-f]{16}$/.test(code)) return false;
-  const file = join(privateConfirmDir(), code);
+  const file = join(privateDir(confirmDir), code);
   let secret;
   try { secret = readFileSync(file, "utf8"); } catch { return false; }
   try { unlinkSync(file); } catch {}
@@ -284,9 +311,18 @@ function requireChat(state, chatId) {
   if (!state.channels.some((channel) => channel.channelId === chatId)) fail(`找不到聊天室 ${chatId}（先用 chats 查）。`);
 }
 
+async function fetchPage(chatId, limit, before) {
+  // A page position is "<time>:<message id>", exactly as the previous page's last line gave it.
+  if (before !== undefined && !/^\d{1,20}:\d{1,24}$/.test(before)) fail("--before 的值不對：請照上一頁最後一行 before 給的值原樣填。");
+  const id = requestId();
+  const waiting = connection.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 60_000);
+  connection.send({ type: "history:fetch", requestId: id, chatId, limit, ...(before ? { before } : {}) });
+  return waiting;
+}
+
 const [command, ...args] = process.argv.slice(2);
-if (!["chats", "history", "send", "watch", "status", "login"].includes(command)) {
-  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] [--before <位置>] | send <chatId> --file <草稿檔> [--reply <messageId>] (--preview | --confirm <確認碼>) | watch [--important] | status | login <qr.png>");
+if (!["chats", "history", "image", "send", "watch", "status", "login"].includes(command)) {
+  console.error("用法：node scripts/agent.mjs chats [關鍵字] | history <chatId> [筆數] [--before <位置>] | image <chatId> <messageId> [--before <位置>] | send <chatId> --file <草稿檔> [--reply <messageId>] (--preview | --confirm <確認碼>) | watch [--important] | status | login <qr.png>");
   process.exit(2);
 }
 
@@ -355,16 +391,25 @@ try {
     if (extra.length) fail("用法：history <chatId> [筆數] [--before <位置>]");
     requireChat(state, chatId);
     const limit = Math.min(100, Math.max(1, Number.parseInt(count ?? "20", 10) || 20));
-    // A page position is "<time>:<message id>", exactly as the previous page's last line gave it.
-    if (options.before !== undefined && !/^\d{1,20}:\d{1,24}$/.test(options.before)) fail("--before 的值不對：請照上一頁最後一行 before 給的值原樣填。");
-    const id = requestId();
-    const waiting = connection.until(Object.assign((frame) => frame.type === "history" && frame.requestId === id, { requestId: id }), 60_000);
-    connection.send({ type: "history:fetch", requestId: id, chatId, limit, ...(options.before ? { before: options.before } : {}) });
-    const page = await waiting;
+    const page = await fetchPage(chatId, limit, options.before);
     const name = nameOf(state, chatId);
     const me = await myIdIn(connection, chatId);
     for (const message of page.messages) console.log(JSON.stringify(messageLine(message, name, me)));
     if (page.hasMore && typeof page.cursor === "string") console.log(JSON.stringify({ more: true, before: page.cursor }));
+  } else if (command === "image") {
+    const { options, positional } = parseOptions(args, ["--before"], []);
+    const [chatId, messageId, ...extra] = positional;
+    if (extra.length || !/^\d{1,24}$/.test(messageId ?? "")) fail("用法：image <chatId> <messageId> [--before <位置>]（messageId 照 history 或 watch 的輸出填）");
+    requireChat(state, chatId);
+    // Looked up in the named chat, so the picture is really the one from that conversation.
+    const message = (await fetchPage(chatId, 100, options.before)).messages.find((entry) => entry.messageId === messageId);
+    if (!message) fail("在這一頁（最多 100 則）找不到這則訊息；更早的訊息請用 --before 指定 history 給的位置。");
+    if (message.contentType !== "IMAGE" || message.mediaId !== `msg-${messageId}`) fail("這則訊息不是圖片，或圖片已收回、無法取得。");
+    const { bytes, extension } = await fetchImage(connection.http, message.mediaId);
+    const file = join(privateDir(imageDir), `${messageId}.${extension}`);
+    clearPath(file);
+    writeFileSync(file, bytes, { mode: 0o600, flag: "wx" });
+    console.log(JSON.stringify({ ...messageLine(message, nameOf(state, chatId)), image: file }));
   } else if (command === "send") {
     const { options, positional } = parseOptions(args, ["--file", "--reply", "--confirm"], ["--preview"]);
     const [chatId, ...extra] = positional;
