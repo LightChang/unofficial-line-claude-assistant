@@ -44,7 +44,9 @@
    - 「服務正在進行 QR 登入」或「無法取得 LINE 登入狀態」→ 約 3 分鐘後用 `node scripts/agent.mjs status` 再查；不要重新產生 QR，也不要說登入資料失效。
    - 「連不到 LINE」→ 使用者要求的事不需要登入（例如安全自我檢查）就先做完，再走下面的〈首次設定：網路〉；不要嘗試登入。
    - 沒有 `[line-assistant]` 輸出、`npm ci`／建置失敗、服務沒有回應 → 讀 `cloud-setup.log`／`linejs.log` 末段找原因。服務停了（agent.mjs 說連不上服務）→ 執行 `sh scripts/cloud-start.sh` 重新啟動；不要用 `./linejs.sh start`，它在前景執行會卡住。
-2. **首次設定：網路**（新使用者第一次開 session 通常會遇到）。用一般人聽得懂的話說明：目前的雲端環境不允許連到 LINE，要建一個新環境，約 1 分鐘、只要做一次。一次給一步，等使用者回報做完再給下一步：
+2. **首次設定：網路**（新使用者第一次開 session 通常會遇到）。用一般人聽得懂的話說明：目前的雲端環境不允許連到 LINE，要建一個新環境，約 1 分鐘、只要做一次。
+   **先試由你建立**（有 `create_environment` 工具時）：先用 `get_environment` 看目前環境；使用者已經有 `line-assistant` 環境就請他改選那個，不要再建。沒有的話，用一句話說明要建立什麼、為什麼，再呼叫 `create_environment`：`name` 為 `line-assistant`，`scope` 為 `personal`，`repositories` 為使用者的 fork，`allow_package_managers` 為 true，`allow_mcp_servers` 為 false，`switch_session` 為 `none`，`allowed_hosts` 為下面 9 個主機（這個工具不接受 `*.` 開頭的寫法）：`legy.line-apps.com`、`obs.line-apps.com`、`gw.line.naver.jp`、`gf.line.naver.jp`、`access.line.me`、`api.line.me`、`obs.line-scdn.net`、`profile.line-scdn.net`、`stickershop.line-scdn.net`。使用者會看到核准畫面，核准後請他開新 session 選 `line-assistant`，再傳一次訊息。使用者拒絕、工具不存在或失敗時，不要重試，改走手動步驟。
+   **手動步驟**：一次給一步，等使用者回報做完再給下一步：
    1. 在 claude.ai/code 輸入框下方的環境選單（雲朵圖示）選「新增環境」（Add environment）。
    2. 名稱填 `line-assistant`；存放庫按「新增」，加入使用者的 fork（就是這個 session 的 repo）。
    3. 「網路存取」（Network access）選「受限」（Limited）；「允許的網域」（Allowed domains）貼上這四行（放在 code block 讓使用者複製）：`*.line-apps.com`、`*.line.naver.jp`、`*.line.me`、`*.line-scdn.net`；勾「允許套件管理工具」（Allow package managers）；按「完成」。

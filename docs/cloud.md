@@ -9,7 +9,7 @@
 三種方式擇一：
 
 - **Claude in Chrome 一次做完（建議，不會用 GitHub 也可以）**：把 [README〈安裝〉](../README.md#1-安裝只做一次)裡的指令貼給擴充功能。它會帶你註冊或登入 GitHub、fork、授權 Claude GitHub App、建立下面的環境，最後開好新 session 並傳出「幫我設定 LINE」。需要輸入 Email、密碼、驗證碼時它會停下來讓你自己填。
-- **讓 Claude 帶**：fork 後到 claude.ai/code 開新 session、存放庫選你的 fork，傳「幫我設定 LINE」。預設環境允許 npm，安裝會成功；但連不到 LINE，Claude 會偵測到並一步步帶你建立下面的環境。
+- **讓 Claude 帶**：fork 後到 claude.ai/code 開新 session、存放庫選你的 fork，傳「幫我設定 LINE」。預設環境允許 npm，安裝會成功；但連不到 LINE，Claude 會偵測到，並請你核准由它建立下面的環境（逐一列出需要的 LINE 主機）；不能代建時，改成一步步帶你自己建立。
 - **自己設定**：照下面三步。
 
 ### 1. Fork 這個 repo
